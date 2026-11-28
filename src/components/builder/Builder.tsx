@@ -17,6 +17,7 @@ import { DetailsStep } from './steps/DetailsStep';
 import { QuantityStep } from './steps/QuantityStep';
 import { SizeStep } from './steps/SizeStep';
 import { StartStep } from './steps/StartStep';
+import { stretchSubmit } from './size-lock';
 import { useAiDesign } from './ai/useAiDesign';
 import { aiBusy, showViewResult } from './ai/ai-logic';
 import { CUSTOMER_FIELD_IDS, STEPS, seedUploadId, toCustomerInfo } from './logic';
@@ -111,9 +112,7 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
     // first use, here at submit), so that upload is never the accepted AI one. That generation is named for the «ordered» mark.
     const design = b.design;
     const spec = b.spec;
-    const stretch = b.stretch
-      ? { widthUm: spec.widthUm, heightUm: spec.heightUm, prepare: () => stretchedUpload(design, spec, settings.maxUploadBytes) }
-      : undefined;
+    const plan = stretchSubmit({ stretch: b.stretch, spec, seed, prepare: () => stretchedUpload(design, spec, settings.maxUploadBytes) });
     void sub.submit(
       {
         design,
@@ -123,9 +122,9 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
         sheets: b.sheets,
         customer: toCustomerInfo(b.fields, phoneE164, b.marketingOptIn),
         ...(extras ? { extras } : {}),
-        ...(stretch ? { stretch, ...(seed ? { aiUploadId: seed } : {}) } : {}),
+        ...plan.add,
       },
-      stretch ? undefined : seed,
+      plan.seed,
     );
   };
 

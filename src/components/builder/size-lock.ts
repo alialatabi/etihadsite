@@ -6,6 +6,7 @@
  */
 import { effectiveDpi } from '@/lib/units';
 import { aiSizeDrifted } from './logic';
+import type { SubmitInput } from './submitFlow';
 import type { DesignSource, Shape, StickerSpec } from '@/lib/types';
 
 type Size = { widthUm: number; heightUm: number };
@@ -42,4 +43,37 @@ export function dpiForStretched(design: Pick<DesignSource, 'kind' | 'pxWidth' | 
   if (!(spec.widthUm > 0) || !(spec.heightUm > 0)) return null;
   const worst = Math.min(effectiveDpi(design.pxWidth, spec.widthUm), effectiveDpi(design.pxHeight, spec.heightUm));
   return Math.floor(worst + 1e-9);
+}
+
+/** Closing the lock again: the width to keep (the typed one, else the last good size's), from which the height follows the design's ratio. */
+export function relockWidthUm(typedWidthUm: number | null, size: Size | null): number | null {
+  return typedWidthUm ?? size?.widthUm ?? null;
+}
+
+/**
+ * The ratio the "biggest size that fits the sheet" hint is worked out at: the design's, or (lock open) the typed one,
+ * because then the sticker is as wide and tall as typed.
+ */
+export function sizeLimitAspect(p: { free: boolean; size: Size | null; aspect: number }): number {
+  return p.free && p.size && p.size.heightUm > 0 && p.size.widthUm > 0 ? p.size.widthUm / p.size.heightUm : p.aspect;
+}
+
+/**
+ * What the submit adds for a stretched design, and the AI upload to seed the attempt with. A stretched design uploads
+ * a NEW file, so the accepted AI upload is never the seed then; it is named as `aiUploadId` instead, only to mark that
+ * generation ordered. Not stretched: nothing is added and the seed is what it always was.
+ */
+export function stretchSubmit(p: {
+  stretch: boolean;
+  spec: StickerSpec;
+  /** The accepted AI design's upload id while the design is that file (logic.ts seedUploadId). */
+  seed: string | undefined;
+  /** Makes the stretched file (called at submit only). */
+  prepare: () => Promise<File>;
+}): { add: Pick<SubmitInput, 'stretch' | 'aiUploadId'>; seed: string | undefined } {
+  if (!p.stretch) return { add: {}, seed: p.seed };
+  return {
+    add: { stretch: { widthUm: p.spec.widthUm, heightUm: p.spec.heightUm, prepare: p.prepare }, ...(p.seed ? { aiUploadId: p.seed } : {}) },
+    seed: undefined,
+  };
 }

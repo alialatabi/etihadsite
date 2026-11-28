@@ -64,7 +64,7 @@ import {
   type DesignSlot,
   type SizeEdit,
 } from './multi-logic';
-import { canLockSize, dpiForStretched, isStretched, shouldRelockToDesign, sizeIsFree } from './size-lock';
+import { canLockSize, dpiForStretched, isStretched, relockWidthUm, shouldRelockToDesign, sizeIsFree, sizeLimitAspect } from './size-lock';
 import { maxWidthAtAspect, safeDerive, safeFormatCm, safeLayout, safeMultiLayout, safeParseCm, safePriceForStickers } from './safe';
 import { useDebounced } from './useDebounced';
 import type { Corners, DesignDecodeError, DesignSource, Material, Shape, ShopSettings, StickerSpec } from '@/lib/types';
@@ -308,7 +308,7 @@ export function useBuilder(settings: ShopSettings) {
     (locked: boolean) => {
       setSizeLockedState(locked);
       if (!locked || !shape || !design) return;
-      const w = safeParseCm(widthText) ?? sizeUm?.widthUm ?? null;
+      const w = relockWidthUm(safeParseCm(widthText), sizeUm);
       if (w) applySizeFromWidth(w, shape, aspect);
     },
     [shape, design, widthText, sizeUm, aspect, applySizeFromWidth],
@@ -371,6 +371,8 @@ export function useBuilder(settings: ShopSettings) {
       }
       if (opts.ai) {
         // An accepted AI design: its upload is reused at submit while the design is this very file (fileId).
+        // Only now (not before the decode): a failed accept keeps the old design, and with it the lock the customer set.
+        setSizeLockedState(true); // a new design: the size follows its ratio again
         const size = aiAcceptedSize(forShape, opts.ai.typed, source.pxWidth / source.pxHeight);
         showSize(size, forShape);
         setAiUploadId(opts.ai.uploadId);
@@ -745,8 +747,7 @@ export function useBuilder(settings: ShopSettings) {
   const layout = outcome && outcome.ok ? outcome.layout : null;
 
   // The ratio that decides how wide a sticker can be: the design's, or (lock open) the typed one.
-  const typedAspect = sizeFree && sizeUm && sizeUm.heightUm > 0 ? sizeUm.widthUm / sizeUm.heightUm : null;
-  const maxAspect = typedAspect ?? aspect;
+  const maxAspect = sizeLimitAspect({ free: sizeFree, size: sizeUm, aspect });
   const maxWidthUm = useMemo(
     () => (shape ? maxWidthAtAspect(shape, corners, maxAspect, settings.layout) : null),
     [shape, corners, maxAspect, settings.layout],
@@ -926,7 +927,6 @@ export function useBuilder(settings: ShopSettings) {
       if (!shape || shape !== madeFor.shape) return false;
       cancelRestore();
       setMode('ai');
-      setSizeLockedState(true); // a new design: the size follows its ratio again
       leaveMulti(); // a site-made design is one design: an AI order never carries extras
       const ok = await loadDesign(file, shape, { ai: { uploadId, typed: { widthUm: madeFor.widthUm, heightUm: madeFor.heightUm }, lines } });
       if (ok) setStep(sizeStep);

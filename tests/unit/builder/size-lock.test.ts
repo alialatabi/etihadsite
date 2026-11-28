@@ -1,7 +1,8 @@
 /** The size step's ratio lock: the pure rules (no React) and how the open lock is saved and restored. */
 import { describe, expect, it } from 'vitest';
 import { dpiFor, loadDraft, restoredState, saveDraft, type PersistedForm } from '@/components/builder/logic';
-import { canLockSize, dpiForStretched, isStretched, shouldRelockToDesign, sizeIsFree } from '@/components/builder/size-lock';
+import { canLockSize, dpiForStretched, isStretched, relockWidthUm, shouldRelockToDesign, sizeIsFree, sizeLimitAspect, stretchSubmit } from '@/components/builder/size-lock';
+import { attemptFingerprint, resolveAttempt } from '@/components/builder/submitAttempt';
 import type { DesignSource, StickerSpec } from '@/lib/types';
 
 const design = (w: number, h: number, kind: DesignSource['kind'] = 'png') => ({ kind, pxWidth: w, pxHeight: h });
@@ -58,6 +59,54 @@ describe('shouldRelockToDesign (leaving page 1 / «عندي تصميم جاهز�
     expect(shouldRelockToDesign({ ...drifted, locked: true, size: { widthUm: 60_000, heightUm: 30_000 } })).toBe(false);
     expect(shouldRelockToDesign({ ...drifted, locked: true, hasDesign: false })).toBe(false);
     expect(shouldRelockToDesign({ ...drifted, locked: true, shape: 'custom' })).toBe(false);
+  });
+});
+
+describe('closing the lock again', () => {
+  it('keeps the typed width (the height then follows the design), else the last good size width', () => {
+    expect(relockWidthUm(60_000, { widthUm: 50_000, heightUm: 20_000 })).toBe(60_000);
+    expect(relockWidthUm(null, { widthUm: 50_000, heightUm: 20_000 })).toBe(50_000);
+    expect(relockWidthUm(null, null)).toBeNull();
+  });
+});
+
+describe('sizeLimitAspect (the «biggest size that fits» hint)', () => {
+  it('is the design ratio while locked', () => {
+    expect(sizeLimitAspect({ free: false, size: { widthUm: 90_000, heightUm: 30_000 }, aspect: 2 })).toBe(2);
+  });
+  it('is the typed ratio while the lock is open', () => {
+    expect(sizeLimitAspect({ free: true, size: { widthUm: 90_000, heightUm: 30_000 }, aspect: 2 })).toBe(3);
+  });
+  it('falls back to the design ratio while nothing valid is typed', () => {
+    expect(sizeLimitAspect({ free: true, size: null, aspect: 2 })).toBe(2);
+  });
+});
+
+describe('stretchSubmit (what the submit sends)', () => {
+  const spec = rect(60_000, 30_000);
+  const prepare = async () => new File(['x'], 'x.jpg');
+  it('adds nothing and keeps the AI seed when the design is not stretched', () => {
+    expect(stretchSubmit({ stretch: false, spec, seed: 'ai-1', prepare })).toEqual({ add: {}, seed: 'ai-1' });
+    expect(stretchSubmit({ stretch: false, spec, seed: undefined, prepare })).toEqual({ add: {}, seed: undefined });
+  });
+  it('a stretched design is never seeded with the AI upload: that one is only named for the ordered mark', () => {
+    const plan = stretchSubmit({ stretch: true, spec, seed: 'ai-1', prepare });
+    expect(plan.seed).toBeUndefined();
+    expect(plan.add.aiUploadId).toBe('ai-1');
+    expect(plan.add.stretch).toMatchObject({ widthUm: 60_000, heightUm: 30_000, prepare });
+  });
+  it('a stretched uploaded design has no aiUploadId', () => {
+    const plan = stretchSubmit({ stretch: true, spec, seed: undefined, prepare });
+    expect('aiUploadId' in plan.add).toBe(false);
+    expect(plan.seed).toBeUndefined();
+  });
+  it('the attempt then starts without an upload to reuse', () => {
+    const file = new File(['x'], 'a.png', { type: 'image/png', lastModified: 1 });
+    const plan = stretchSubmit({ stretch: true, spec, seed: 'ai-1', prepare });
+    const input = { design: { kind: 'png', file } as never, spec, material: 'paper' as const, stickers: 100, sheets: 2, customer: { phone: '1', governorate: 'g', district: 'd', landmark: '' }, ...plan.add };
+    const ctx = resolveAttempt({ kept: null, stored: null, fp: attemptFingerprint(input, plan.seed), seedUploadId: plan.seed, newId: () => 'fresh' });
+    expect(ctx.uploadId).toBeUndefined();
+    expect(ctx.seeded).toBeUndefined();
   });
 });
 

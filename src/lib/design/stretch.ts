@@ -54,6 +54,6 @@ export function shrinkForLimit(width: number, height: number, bytes: number, lim
  */
 export function containBoxUm(widthUm: number, heightUm: number, aspect: number): { widthUm: number; heightUm: number } {
   return widthUm / heightUm >= aspect
-    ? { widthUm: heightUm * aspect, heightUm }
-    : { widthUm, heightUm: widthUm / aspect };
+    ? { widthUm: Math.round(heightUm * aspect), heightUm }
+    : { widthUm, heightUm: Math.round(widthUm / aspect) };
 }
