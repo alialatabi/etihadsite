@@ -306,7 +306,8 @@ async function completeOrder(
   // An AI design (src/lib/ai/service.ts) is marked as ordered: best effort, never fails the order.
   const markP = (async () => {
     try {
-      await storage.aiMarkOrdered?.(req.uploadId, record.orderId);
+      // A stretched AI design is a new upload: the client names the generation's own upload id.
+      await storage.aiMarkOrdered?.(req.aiUploadId ?? req.uploadId, record.orderId);
     } catch {
       // Codes only: a storage error could echo the generation row (idea text, IP).
       reportError(new Error("AI generation mark-ordered failed"), {

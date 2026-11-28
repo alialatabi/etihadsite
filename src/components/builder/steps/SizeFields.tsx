@@ -1,9 +1,10 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { Lock, LockOpen, TriangleAlert } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { fillLtr } from '@/components/fill-ltr';
+import { cn } from '@/lib/utils';
 import { safeFormatCm, safeParseCm } from '../safe';
 import { SizeField } from '../SizeField';
 import type { BuilderApi } from '../useBuilder';
@@ -33,6 +34,32 @@ export const FIRST_SIZE_IDS: SizeIds = { width: 'size-width', height: 'size-heig
 export const sizeIdsFor = (n: number): SizeIds =>
   n <= 1 ? FIRST_SIZE_IDS : { width: `size-width-${n}`, height: `size-height-${n}`, msg: `size-msg-${n}` };
 
+/** The ratio lock between the width and the height box (single-design size step only). */
+export interface SizeLockButton {
+  locked: boolean;
+  onToggle: () => void;
+}
+
+/** The lock toggle: closed (filled) = the other side follows the design's ratio, open = both sides are typed freely. */
+function LockToggle({ lock }: { lock: SizeLockButton }) {
+  const Icon = lock.locked ? Lock : LockOpen;
+  return (
+    <button
+      type="button"
+      onClick={lock.onToggle}
+      aria-pressed={lock.locked}
+      aria-label={lock.locked ? builder.size.lockOn : builder.size.lockOff}
+      className={cn(
+        'flex size-12 shrink-0 items-center justify-center self-center rounded-[2px] border transition-colors sm:self-end',
+        'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+        lock.locked ? 'border-ink bg-ink text-paper' : 'border-ink/40 bg-white text-ink hover:bg-brand-tint',
+      )}
+    >
+      <Icon className="size-5" aria-hidden />
+    </button>
+  );
+}
+
 /** The width and height boxes of one design (a circle has only the diameter). */
 export function SizeInputs({
   ids,
@@ -43,6 +70,7 @@ export function SizeInputs({
   onHeight,
   invalid,
   labelledBy,
+  lock,
 }: {
   ids: SizeIds;
   isCircle: boolean;
@@ -53,6 +81,8 @@ export function SizeInputs({
   invalid: boolean;
   /** Id of the heading that names this design (multi-design rows): the inputs then form a labelled group, so a screen reader hears which design «العرض» belongs to. */
   labelledBy?: string;
+  /** The ratio lock, shown between the two boxes (not for a circle). Only the single-design size step passes it. */
+  lock?: SizeLockButton;
 }) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row" {...(labelledBy ? { role: 'group', 'aria-labelledby': labelledBy } : {})}>
@@ -61,6 +91,7 @@ export function SizeInputs({
       ) : (
         <>
           <SizeField id={ids.width} label={builder.size.width} value={widthText} onChange={onWidth} invalid={invalid} describedBy={ids.msg} inputClassName="h-12 rounded-[2px] bg-white text-center text-lg md:text-lg" />
+          {lock && <LockToggle lock={lock} />}
           <SizeField id={ids.height} label={builder.size.height} value={heightText} onChange={onHeight} invalid={invalid} describedBy={ids.msg} inputClassName="h-12 rounded-[2px] bg-white text-center text-lg md:text-lg" />
         </>
       )}
@@ -72,7 +103,7 @@ export function SizeInputs({
  * The size inputs (diameter, or width × height) and their error message, with `children` (hints) between them.
  * Used on the first page and on the arrangement step.
  */
-export function SizeFields({ b, children }: { b: BuilderApi; children?: ReactNode }) {
+export function SizeFields({ b, children, withLock }: { b: BuilderApi; children?: ReactNode; /** The size step: show the ratio lock when the shape and the design allow it. */ withLock?: boolean }) {
   const isCircle = b.shape === 'circle';
   const error = sizeError(b);
 
@@ -86,6 +117,7 @@ export function SizeFields({ b, children }: { b: BuilderApi; children?: ReactNod
         onWidth={b.onWidthChange}
         onHeight={b.onHeightChange}
         invalid={!!error}
+        lock={withLock && b.canLock ? { locked: b.sizeLocked, onToggle: () => b.setSizeLocked(!b.sizeLocked) } : undefined}
       />
 
       {children}

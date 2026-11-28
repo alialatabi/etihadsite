@@ -21,7 +21,6 @@ import {
   EMPTY_FIELDS,
   STEPS,
   aiAcceptedSize,
-  aiSizeDrifted,
   buildSummary,
   clampStep,
   dpiFor,
@@ -65,6 +64,7 @@ import {
   type DesignSlot,
   type SizeEdit,
 } from './multi-logic';
+import { canLockSize, dpiForStretched, isStretched, shouldRelockToDesign, sizeIsFree } from './size-lock';
 import { maxWidthAtAspect, safeDerive, safeFormatCm, safeLayout, safeMultiLayout, safeParseCm, safePriceForStickers } from './safe';
 import { useDebounced } from './useDebounced';
 import type { Corners, DesignDecodeError, DesignSource, Material, Shape, ShopSettings, StickerSpec } from '@/lib/types';
@@ -227,6 +227,15 @@ export function useBuilder(settings: ShopSettings) {
   // accept locks the size to the design again (goTo); an accept derives it from the new design (acceptAi).
   const freeRectFor = useCallback((s: Shape | null) => s === 'rect' && (!design || (mode === 'ai' && step === 0)), [design, mode, step]);
   const freeRect = freeRectFor(shape);
+  // The size step's ratio lock (rectangle and die-cut shape, single design). Locked by default: the other side follows
+  // the design. Unlocked: both sides are typed freely and the design is stretched to the typed size.
+  const [sizeLocked, setSizeLockedState] = useState(true);
+  const sizeFree = !multiActive && sizeIsFree({ shape, hasDesign: design !== null, locked: sizeLocked });
+  const freeTyping = freeRect || sizeFree;
+  // The typed size has another ratio than the design: its picture is stretched (preview now, the uploaded file at submit).
+  const stretch = !multiActive && isStretched({ shape, hasDesign: design !== null, locked: sizeLocked, size: sizeUm, aspect });
+  // The lock button shows only where it can act (not on a rectangle that is free anyway on the first page).
+  const canLock = !multiActive && !freeRect && canLockSize(shape, design !== null);
 
   /** The accepted AI design no longer is the design (a new file, a shape change, «عندي تصميم جاهز»). */
   const clearAi = useCallback(() => {
@@ -253,7 +262,7 @@ export function useBuilder(settings: ShopSettings) {
   const onWidthChange = useCallback(
     (text: string) => {
       setWidthText(text);
-      if (freeRect) {
+      if (freeTyping) {
         const w = safeParseCm(text);
         const h = safeParseCm(heightText);
         setSizeUm(w && h ? { widthUm: w, heightUm: h } : null);
@@ -269,13 +278,13 @@ export function useBuilder(settings: ShopSettings) {
       setSizeUm(d);
       if (shape !== 'circle') setHeightText(safeFormatCm(d.heightUm));
     },
-    [shape, aspect, freeRect, heightText],
+    [shape, aspect, freeTyping, heightText],
   );
 
   const onHeightChange = useCallback(
     (text: string) => {
       setHeightText(text);
-      if (freeRect) {
+      if (freeTyping) {
         const w = safeParseCm(widthText);
         const h = safeParseCm(text);
         setSizeUm(w && h ? { widthUm: w, heightUm: h } : null);
@@ -291,7 +300,18 @@ export function useBuilder(settings: ShopSettings) {
       setSizeUm(d);
       setWidthText(safeFormatCm(d.widthUm));
     },
-    [shape, aspect, freeRect, widthText],
+    [shape, aspect, freeTyping, widthText],
+  );
+
+  /** The lock button. Closing it again derives the height from the typed width at the design's ratio (the width stays). */
+  const setSizeLocked = useCallback(
+    (locked: boolean) => {
+      setSizeLockedState(locked);
+      if (!locked || !shape || !design) return;
+      const w = safeParseCm(widthText) ?? sizeUm?.widthUm ?? null;
+      if (w) applySizeFromWidth(w, shape, aspect);
+    },
+    [shape, design, widthText, sizeUm, aspect, applySizeFromWidth],
   );
 
   /* ── design decoding (the one path for a fresh pick and for the restore after a reload) ── */
@@ -493,6 +513,7 @@ export function useBuilder(settings: ShopSettings) {
       if (r.aiFileId !== undefined) setAiFileId(r.aiFileId);
       if (r.aiSizeUm !== undefined) setAiSizeUm(r.aiSizeUm);
       if (r.aiLines !== undefined) setAiLines(r.aiLines);
+      if (r.sizeLocked === false) setSizeLockedState(false); // the lock stays open: the saved texts come back as typed
       setFields(r.fields);
       setPendingStep(r.step ?? 0);
       pendingStepRef.current = r.step ?? 0;
@@ -564,11 +585,13 @@ export function useBuilder(settings: ShopSettings) {
       ...(aiFileId ? { aiFileId } : {}),
       ...(aiSizeUm ? { aiSizeUm } : {}),
       ...(aiLines && aiLines.length > 0 ? { aiLines } : {}),
+      // Only an open lock adds this key: a locked draft is saved exactly as before.
+      ...(sizeLocked ? {} : { sizeLocked: false as const }),
       ...fields,
       // Only a multi-design order adds this key: a single-design draft is saved exactly as before.
       ...(multiActive ? { multi: { extras: savedExtras(extras) } } : {}),
     });
-  }, [hydrated, pendingStep, shape, corners, widthText, heightText, sizeUm, materialChoice, typedStickers, fields, step, fileId, mode, idea, aiUploadId, aiFileId, aiSizeUm, aiLines, multiActive, extras]);
+  }, [hydrated, pendingStep, shape, corners, widthText, heightText, sizeUm, materialChoice, typedStickers, fields, step, fileId, mode, idea, aiUploadId, aiFileId, aiSizeUm, aiLines, sizeLocked, multiActive, extras]);
 
   const setShape = useCallback(
     (next: Shape) => {
@@ -577,6 +600,7 @@ export function useBuilder(settings: ShopSettings) {
       const prev = shape;
       setShapeState(next);
       clearAi(); // the accepted AI design was made for the other shape
+      setSizeLockedState(true); // a new shape starts locked again
       const w = safeParseCm(widthText);
       const h = safeParseCm(heightText);
       if (freeRectFor(next) && w && h) {
@@ -602,6 +626,7 @@ export function useBuilder(settings: ShopSettings) {
       if (!shape) return;
       cancelRestore();
       clearAi(); // a new design: the AI upload is not this file
+      setSizeLockedState(true); // ... and its ratio is the one the size follows
       return loadDesign(file, shape);
     },
     [shape, loadDesign, cancelRestore, clearAi],
@@ -622,6 +647,7 @@ export function useBuilder(settings: ShopSettings) {
       void (async () => {
         if (pick.first) {
           clearAi();
+          setSizeLockedState(true);
           await loadDesign(pick.first, shape); // the other files start at the width design 1 got
         }
         // The box was unticked (or AI mode started) while design 1 was being read: nothing is started.
@@ -718,12 +744,15 @@ export function useBuilder(settings: ShopSettings) {
   const settled = debouncedSpec === spec;
   const layout = outcome && outcome.ok ? outcome.layout : null;
 
+  // The ratio that decides how wide a sticker can be: the design's, or (lock open) the typed one.
+  const typedAspect = sizeFree && sizeUm && sizeUm.heightUm > 0 ? sizeUm.widthUm / sizeUm.heightUm : null;
+  const maxAspect = typedAspect ?? aspect;
   const maxWidthUm = useMemo(
-    () => (shape ? maxWidthAtAspect(shape, corners, aspect, settings.layout) : null),
-    [shape, corners, aspect, settings.layout],
+    () => (shape ? maxWidthAtAspect(shape, corners, maxAspect, settings.layout) : null),
+    [shape, corners, maxAspect, settings.layout],
   );
 
-  const dpi = design && spec ? dpiFor(design, spec) : null;
+  const dpi = design && spec ? (stretch ? dpiForStretched(design, spec) : dpiFor(design, spec)) : null;
   const dpiState = dpiStatus(dpi, settings.quality);
 
   /* ── several designs: one layout for all of them (equal copies of each) ── */
@@ -828,8 +857,11 @@ export function useBuilder(settings: ShopSettings) {
    * there, so the mode is not checked (it may already be 'upload' after «عندي تصميم جاهز»).
    */
   const relockToDesign = useCallback(() => {
-    if (shape === 'rect' && design && sizeUm && aiSizeDrifted(sizeUm, aspect)) applySizeFromWidth(sizeUm.widthUm, 'rect', aspect);
-  }, [shape, design, sizeUm, aspect, applySizeFromWidth]);
+    // Not while the size step's lock is open: that typed size is the one the customer asked for.
+    if (sizeUm && shouldRelockToDesign({ shape, hasDesign: design !== null, locked: sizeLocked, size: sizeUm, aspect })) {
+      applySizeFromWidth(sizeUm.widthUm, 'rect', aspect);
+    }
+  }, [shape, design, sizeUm, sizeLocked, aspect, applySizeFromWidth]);
 
   const goTo = useCallback(
     (i: number) => {
@@ -894,6 +926,7 @@ export function useBuilder(settings: ShopSettings) {
       if (!shape || shape !== madeFor.shape) return false;
       cancelRestore();
       setMode('ai');
+      setSizeLockedState(true); // a new design: the size follows its ratio again
       leaveMulti(); // a site-made design is one design: an AI order never carries extras
       const ok = await loadDesign(file, shape, { ai: { uploadId, typed: { widthUm: madeFor.widthUm, heightUm: madeFor.heightUm }, lines } });
       if (ok) setStep(sizeStep);
@@ -960,6 +993,13 @@ export function useBuilder(settings: ShopSettings) {
     aiSizeUm,
     aiLines,
     freeRect,
+    /** The size step's ratio lock is closed (default): the other side follows the design's ratio. */
+    sizeLocked,
+    setSizeLocked,
+    /** The lock button is shown (rectangle or die-cut shape with a design, one design). */
+    canLock,
+    /** The lock is open and the typed ratio differs from the design: it is stretched (preview, upload, quality). */
+    stretch,
     widthText,
     heightText,
     onWidthChange,

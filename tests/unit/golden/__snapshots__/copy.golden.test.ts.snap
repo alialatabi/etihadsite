@@ -594,6 +594,9 @@ exports[`golden: Arabic copy (@/content/ar) > export "builder" 1`] = `
     "height": "الطول",
     "diameter": "القطر",
     "lockedHint": "القياس الثاني يتغير تلقائياً حسب نسبة تصميمك.",
+    "lockOn": "قفل النسبة: القياس الثاني يتبع التصميم",
+    "lockOff": "فتح القفل: اكتب العرض والطول بحرية",
+    "unlockedHint": "القفل مفتوح: اكتب العرض والطول اللي تريده، والتصميم يتمط على القياس.",
     "maxHint": "أكبر قياس يدخل بالورقة: {max} سم",
     "dpiWarn": "الصورة صغيرة وراح تطلع ضبابية. ارفع صورة أوضح أو صغّر القياس.",
     "dpiBlock": "دقة الصورة قليلة جداً. صغّر القياس أو ارفع صورة أوضح.",
@@ -725,13 +728,13 @@ exports[`golden: Arabic copy (@/content/ar) > export "builder" 2`] = `
 {
   "arrays": 3,
   "booleans": 0,
-  "chars": 5203,
+  "chars": 5343,
   "functions": 0,
   "nulls": 0,
   "numbers": 0,
   "objects": 24,
-  "sha256OfRawJson": "b09b9c84d47257c4885bb211b64c5c182d7a19491de39f4e94aef70c3df5ee61",
-  "strings": 217,
+  "sha256OfRawJson": "952b84383b0baaab7960aa8d56de86b2b8a6635aa54c69a75a5bf7acfc18c31e",
+  "strings": 220,
 }
 `;
 

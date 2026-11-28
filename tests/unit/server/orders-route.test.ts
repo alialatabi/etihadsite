@@ -666,6 +666,43 @@ describe("POST /api/orders with an AI design", () => {
     });
   });
 
+  it("a stretched AI design (a new upload) marks the generation named by aiUploadId", async () => {
+    const storage = getStorage();
+    await storage.saveUpload("upload-stretchedaaaaaaa", PNG, {
+      mime: "image/png",
+      originalName: "stretched.png",
+      bytes: PNG.length,
+      createdAt: new Date().toISOString(),
+    });
+    await storage.aiRecordGeneration!(generation("upload-aaaaaaaaaaaaaaaa"));
+    await storage.aiRecordGeneration!(generation("upload-other-aaaaaaaaa"));
+    const r = await json(
+      await call(body({ orderId: "order-ai-stretchaaaaa", uploadId: "upload-stretchedaaaaaaa", aiUploadId: "upload-aaaaaaaaaaaaaaaa" })),
+    );
+    expect(r.ok).toBe(true);
+    const { rows } = await storage.aiListGenerations!({ limit: 10, offset: 0 });
+    const byUpload = Object.fromEntries(rows.map((g) => [g.uploadId, g.orderId]));
+    expect(byUpload).toEqual({
+      "upload-aaaaaaaaaaaaaaaa": "order-ai-stretchaaaaa",
+      "upload-other-aaaaaaaaa": null,
+    });
+  });
+
+  it("an aiUploadId that is not a valid id is a bad request", async () => {
+    const r = await json(await call(body({ orderId: "order-ai-badidaaaaaaa", aiUploadId: "../etc/passwd" })));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toBe("invalid_request");
+  });
+
+  it("without aiUploadId the upload id is what is marked (unchanged)", async () => {
+    const storage = getStorage();
+    const spy = vi.spyOn(storage, "aiMarkOrdered");
+    const r = await json(await call(body({ orderId: "order-ai-plainaaaaaaa" })));
+    expect(r.ok).toBe(true);
+    expect(spy).toHaveBeenCalledWith("upload-aaaaaaaaaaaaaaaa", "order-ai-plainaaaaaaa");
+    spy.mockRestore();
+  });
+
   it("a failing mark-ordered never fails the order", async () => {
     const storage = getStorage();
     const spy = vi.spyOn(storage, "aiMarkOrdered").mockRejectedValue(new Error("db down"));

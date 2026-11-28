@@ -73,6 +73,8 @@ export interface PersistedForm extends FormFields {
    * the size itself is derived again from the text and the decoded artwork after a reload.
    */
   multi?: { extras: SavedExtra[] };
+  /** Written only as `false`: the size step's ratio lock was opened (width and height typed freely, the design stretched). Absent = locked. */
+  sizeLocked?: false;
 }
 
 /** One saved extra design of a multi-design draft. */
@@ -239,6 +241,8 @@ export interface RestoredState {
   aiLines?: string[];
   /** Saved extra designs (2..N); present only when at least one saved entry is valid. */
   multi?: { extras: SavedExtra[] };
+  /** Present (false) only when the saved form had the ratio lock open. */
+  sizeLocked?: false;
   fields: FormFields;
 }
 
@@ -305,6 +309,8 @@ export function restoredState(saved: Partial<PersistedForm>): RestoredState {
   // Extra designs (multi-design orders only; single-design drafts have none).
   const extras = restoredExtras(saved.multi);
   if (extras) r.multi = { extras };
+  // Only an explicit false opens the lock; anything else (absent, junk) is the default, locked.
+  if (saved.sizeLocked === false) r.sizeLocked = false;
   return r;
 }
 

@@ -500,6 +500,12 @@ export interface OrderRequest {
    * Absent on single-design orders (the request stays byte-identical to before).
    */
   designs?: OrderDesignRequest[];
+  /**
+   * Single-design orders whose design is an accepted AI design that the customer stretched (size step, lock open):
+   * the upload is then a new, stretched file, so this carries the generation's own upload id, only to mark that
+   * generation ordered (aiMarkOrdered). Absent otherwise (the request is unchanged).
+   */
+  aiUploadId?: string;
 }
 
 export type OrderStatus = 'new' | 'printing' | 'done' | 'cancelled';
