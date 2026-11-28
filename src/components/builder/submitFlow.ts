@@ -26,6 +26,15 @@ export interface SubmitInput {
    * single-design order, which then runs submitOrderFlow exactly as before; present, submitMultiFlow runs.
    */
   extras?: SubmitExtra[];
+  /**
+   * The size step's lock is open and the typed ratio differs from the design's: the design must reach the server
+   * already stretched to the ordered size. `prepare` makes that file (on first use, cached by the caller) and it is
+   * uploaded INSTEAD of `design.file`, which stays the original (it identifies the order, see attemptFingerprint).
+   * Absent (the default) = the file itself is uploaded and the request is exactly what it was.
+   */
+  stretch?: { widthUm: number; heightUm: number; prepare: () => Promise<File> };
+  /** Upload id of the accepted AI design when it is stretched (the stretched file has another upload id): the server marks that generation ordered. */
+  aiUploadId?: string;
 }
 
 /** One extra design of a multi-design order: the decoded design and the size ordered for it (µm; a circle has equal sides). */
@@ -109,10 +118,16 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
       stickers: input.stickers,
       sheets: input.sheets,
       customer: input.customer,
+      ...(input.aiUploadId ? { aiUploadId: input.aiUploadId } : {}),
     });
 
+    // The file that is sent: the stretched design when the size is stretched (made now, at the first send), else the file itself.
+    const fileToSend = (): Promise<File> | File => (input.stretch ? input.stretch.prepare() : input.design.file);
+
     if (!ctx.uploadId) {
-      const failed = await doUpload(input.design.file);
+      // A stretched file is drawn for this size only: marked like the rasterised JPG so a changed size never reuses it.
+      if (input.stretch) ctx.rastered = true;
+      const failed = await doUpload(await fileToSend());
       if (failed) return failed;
     }
 
@@ -120,11 +135,11 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
     let res = await deps.postOrder(body());
 
     if (!res.ok && res.error === 'upload_missing' && ctx.seeded) {
-      // The AI design's upload is gone (purged): send the design file itself, once.
+      // The AI design's (or an earlier attempt's) upload is gone (purged): send the design file itself, once.
       ctx.seeded = false;
-      ctx.rastered = false;
+      ctx.rastered = Boolean(input.stretch);
       ctx.uploadId = undefined;
-      const failed = await doUpload(input.design.file);
+      const failed = await doUpload(await fileToSend());
       if (failed) return failed;
       deps.onPhase('processing');
       res = await deps.postOrder(body());

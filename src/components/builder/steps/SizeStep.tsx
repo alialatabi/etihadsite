@@ -25,8 +25,8 @@ export function SizeStep({ b }: { b: BuilderApi }) {
 
   return (
     <div className="space-y-4">
-      <SizeFields b={b}>
-        {!isCircle && <p className="text-sm text-ink-muted">{builder.size.lockedHint}</p>}
+      <SizeFields b={b} withLock>
+        {!isCircle && <p className="text-sm text-ink-muted">{b.canLock && !b.sizeLocked ? builder.size.unlockedHint : builder.size.lockedHint}</p>}
         {max && <p className="text-sm text-ink-muted">{fillLtr(builder.size.maxHint, { max })}</p>}
       </SizeFields>
 

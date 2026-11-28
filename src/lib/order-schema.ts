@@ -36,6 +36,8 @@ export const orderRequestSchema = z.object({
   turnstileToken: z.string().max(4096).optional(),
   // Multi-design orders only (2..MAX_DESIGNS). Single orders never send it. Cross-checks are in the refines below.
   designs: z.array(z.object({ uploadId: id, widthUm: um, heightUm: um })).min(2).max(MAX_DESIGNS).optional(),
+  // A stretched AI design uploads a new file: the generation's own upload id, used only to mark it ordered (never read as a file).
+  aiUploadId: id.optional(),
 })
   .refine((r) => r.stickers !== undefined || r.sheets !== undefined, { message: 'stickers or sheets is required', path: ['sheets'] })
   .refine((r) => r.designs === undefined || r.stickers !== undefined, {

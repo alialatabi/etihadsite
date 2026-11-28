@@ -30,7 +30,7 @@ export interface DecodeOptions {
 
 const PREVIEW_MAX_SIDE = 1600;
 const PREVIEW_PDF_DPI = 150;
-const MAX_CANVAS_SIDE = 12000;
+export const MAX_CANVAS_SIDE = 12000;
 
 function detectKind(file: File): DesignKind | null {
   const t = file.type.toLowerCase();

@@ -30,6 +30,9 @@ export function attemptFingerprint(input: SubmitInput, seedUploadId?: string): A
     f.lastModified,
     seedUploadId ?? null,
     ...(extras ? [extras.map((e) => [e.design.file.name, e.design.file.size, e.design.file.lastModified])] : []),
+    // A stretched design uploads another file (drawn for this size): the size is part of what the upload is for.
+    // Only a stretched order adds it, so every other order's strings stay as they were.
+    ...(input.stretch ? [['stretch', input.stretch.widthUm, input.stretch.heightUm]] : []),
   ]);
   // The WhatsApp-offers box is session-only (never restored after a reload), so it must not decide the order id: a
   // reload that finds it unticked would otherwise get a NEW id and could duplicate an order that already landed.

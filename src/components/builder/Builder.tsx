@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ctaCls, SectionTitle } from '@/components/collage';
 import { cn } from '@/lib/utils';
 import { whatsappHref } from '@/components/shell/whatsapp';
+import { stretchedUpload } from '@/lib/design/stretch.client';
 import type { ShopSettings } from '@/lib/types';
 import { MobilePreview, PreviewPanel } from './PreviewPanels';
 import { RestoreSkeleton } from './RestoreSkeleton';
@@ -16,6 +17,7 @@ import { DetailsStep } from './steps/DetailsStep';
 import { QuantityStep } from './steps/QuantityStep';
 import { SizeStep } from './steps/SizeStep';
 import { StartStep } from './steps/StartStep';
+import { stretchSubmit } from './size-lock';
 import { useAiDesign } from './ai/useAiDesign';
 import { aiBusy, showViewResult } from './ai/ai-logic';
 import { CUSTOMER_FIELD_IDS, STEPS, seedUploadId, toCustomerInfo } from './logic';
@@ -104,18 +106,25 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
     // order passes no `extras`, so its input (and request) are exactly what they were.
     const extras = b.multiActive ? submitExtras(b.extras, b.spec.shape) : undefined;
     if (extras === null) return;
+    // The accepted AI design is already on the server: reuse its upload while it is still the design.
+    const seed = seedUploadId({ aiUploadId: b.aiUploadId, aiFileId: b.aiFileId, fileId: b.fileId });
+    // The lock is open and the typed ratio is not the design's: the stretched picture is what gets uploaded (made on
+    // first use, here at submit), so that upload is never the accepted AI one. That generation is named for the «ordered» mark.
+    const design = b.design;
+    const spec = b.spec;
+    const plan = stretchSubmit({ stretch: b.stretch, spec, seed, prepare: () => stretchedUpload(design, spec, settings.maxUploadBytes) });
     void sub.submit(
       {
-        design: b.design,
-        spec: b.spec,
+        design,
+        spec,
         material: b.material,
         stickers: b.stickers,
         sheets: b.sheets,
         customer: toCustomerInfo(b.fields, phoneE164, b.marketingOptIn),
         ...(extras ? { extras } : {}),
+        ...plan.add,
       },
-      // The accepted AI design is already on the server: reuse its upload while it is still the design.
-      seedUploadId({ aiUploadId: b.aiUploadId, aiFileId: b.aiFileId, fileId: b.fileId }),
+      plan.seed,
     );
   };
 

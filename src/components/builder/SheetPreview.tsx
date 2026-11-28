@@ -16,6 +16,8 @@ interface Props {
   hideBadge?: boolean;
   /** Text shown without a layout (default builder.preview.empty). */
   emptyText?: string;
+  /** The artwork is stretched (non-uniform) to fill each cell instead of cover-cropped: the size step's open lock. */
+  stretch?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface Props {
  * Memoised: all four props are referentially stable between layouts, so typing in the
  * form or upload progress does not re-render the sheet.
  */
-export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, className, hideBadge, emptyText }: Props) {
+export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, className, hideBadge, emptyText, stretch }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const artId = `art-${uid}`;
   const clipId = `clip-${uid}`;
@@ -55,7 +57,7 @@ export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, cla
               strokeDasharray="4 3"
               vectorEffect="non-scaling-stroke"
             />
-            <Cells layout={layout} previewUrl={previewUrl} artId={artId} clipId={clipId} />
+            <Cells layout={layout} previewUrl={previewUrl} artId={artId} clipId={clipId} stretch={stretch} />
             {layout.marks &&
               layout.marks.centres.map((c, i) => (
                 <circle key={`mark-${i}`} data-mark cx={c.xUm} cy={c.yUm} r={layout.marks!.diameterUm / 2} fill="#000" />
@@ -91,7 +93,7 @@ export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, cla
   );
 });
 
-function Cells({ layout, previewUrl, artId, clipId }: { layout: LayoutResult; previewUrl: string | null; artId: string; clipId: string }) {
+function Cells({ layout, previewUrl, artId, clipId, stretch }: { layout: LayoutResult; previewUrl: string | null; artId: string; clipId: string; stretch?: boolean }) {
   const { rotated, cell, clip } = layout;
   // Sticker (unrotated) box; the cell is this box turned 90° when rotated.
   const sw = rotated ? cell.heightUm : cell.widthUm;
@@ -118,7 +120,7 @@ function Cells({ layout, previewUrl, artId, clipId }: { layout: LayoutResult; pr
               y={0}
               width={sw}
               height={sh}
-              preserveAspectRatio="xMidYMid slice"
+              preserveAspectRatio={stretch ? 'none' : 'xMidYMid slice'}
               clipPath={clip.kind === 'none' ? undefined : `url(#${clipId})`}
             />
           ) : (

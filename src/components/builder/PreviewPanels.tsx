@@ -62,7 +62,7 @@ export function PreviewPanel({ b }: { b: BuilderApi }) {
           {multi ? (
             <MultiSheetPreview layout={b.multiLayout} previewUrls={b.previewUrls} />
           ) : (
-            <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} />
+            <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} stretch={b.stretch} />
           )}
         </div>
         {multi ? (
@@ -122,7 +122,7 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
     multi ? (
       <MultiSheetPreview layout={mLayout} previewUrls={b.previewUrls} emptyText={emptyText} {...extra} />
     ) : (
-      <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={emptyText} {...extra} />
+      <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={emptyText} stretch={b.stretch} {...extra} />
     );
   const sizes = multi ? (
     <MultiSizes b={b} />
