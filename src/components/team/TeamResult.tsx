@@ -33,11 +33,11 @@ function DesignImage({ src, custom, circle, stretch }: { src: string; custom: bo
   return (
     <div className={cn('mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-[2px] bg-white p-3 shadow-paper', custom ? CHECKER : 'bg-white')}>
       {stretch ? (
-        // The lock is open: the picture is shown at the typed ratio, as it will download.
-        <div className="relative max-h-full max-w-full" style={{ aspectRatio: `${stretch.widthUm} / ${stretch.heightUm}`, width: stretch.widthUm >= stretch.heightUm ? '100%' : 'auto', height: stretch.widthUm >= stretch.heightUm ? 'auto' : '100%' }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
-          <img src={src} alt={builder.ai.resultAlt} className="absolute inset-0 size-full object-fill" />
-        </div>
+        // The lock is open: the picture (for a custom shape its trimmed outline) is shown at the typed ratio, as it
+        // will download. The viewBox keeps the typed ratio inside the square box; the image fills it, stretched.
+        <svg viewBox={`0 0 ${stretch.widthUm} ${stretch.heightUm}`} className="size-full" role="img" aria-label={builder.ai.resultAlt}>
+          <image href={src} x={0} y={0} width={stretch.widthUm} height={stretch.heightUm} preserveAspectRatio="none" />
+        </svg>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- blob: URL preview
         <img src={src} alt={builder.ai.resultAlt} className={cn('max-h-full max-w-full object-contain', circle && 'aspect-square rounded-full object-cover')} />
@@ -134,7 +134,7 @@ function ResultBody({
 
   return (
     <div className="space-y-4">
-      <DesignImage src={result.previewUrl} custom={madeFor.shape === 'custom'} circle={madeFor.shape === 'circle'} stretch={stretch} />
+      <DesignImage src={stretch && design ? design.previewUrl : result.previewUrl} custom={madeFor.shape === 'custom'} circle={madeFor.shape === 'circle'} stretch={stretch} />
       {lockOn && texts && (
         <section aria-labelledby="team-result-size" className="space-y-3">
           <h3 id="team-result-size" className="text-base font-bold text-ink">
