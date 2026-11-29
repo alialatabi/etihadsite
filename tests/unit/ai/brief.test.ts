@@ -144,6 +144,7 @@ describe('extractBrief', () => {
     expect(body.instructions).toContain('"printed_text":["كافيه گلبهار"]');
     expect(body.instructions).toContain('WRITTEN');
     expect(body.instructions).toContain('NEVER printed text');
+    expect(body.instructions).toContain('distinctive premium look');
     // Only the Answer JSON per example: no duplicated `printed_text: [...]` line.
     expect(body.instructions).not.toMatch(/^printed_text:/m);
   });

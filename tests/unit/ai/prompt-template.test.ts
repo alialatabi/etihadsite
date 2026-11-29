@@ -74,8 +74,9 @@ describe('buildImagePrompt', () => {
   });
 
   it('adds the refs line only when hasRefs', () => {
-    expect(buildImagePrompt({ ...base, hasRefs: true })).toContain('reference images');
-    expect(buildImagePrompt(base)).not.toContain('reference images');
+    // The defaults sentence also says "the reference images", so test the attached-images line itself.
+    expect(buildImagePrompt({ ...base, hasRefs: true })).toContain('the attached reference images');
+    expect(buildImagePrompt(base)).not.toContain('attached reference images');
   });
 
   it('every line appears wrapped in «»', () => {
@@ -119,21 +120,99 @@ describe('buildImagePrompt', () => {
       'reference images',
       '1. «x»',
       'at least',
-      'bright',
-      'clean vector-like',
+      'clear hierarchy',
+      'Colours:',
+      'Style: high-end',
+      'badge layout',
+      'only defaults',
       'always win',
     ].map((s) => p.indexOf(s));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it('has the colour and style rules', () => {
+  it('has no ban on dark colours and keeps the premium style rules', () => {
     const p = buildImagePrompt(base);
-    expect(p).toContain('large black areas');
-    expect(p).toContain('black or near-black gradients');
-    expect(p).toContain('no tiny details');
-    expect(p).toContain('No watermark, no signature, no frame');
+    expect(p).not.toContain('Avoid very dark');
+    expect(p).not.toContain('large black areas');
+    expect(p).not.toContain('near-black');
+    expect(p).not.toContain('bright, vivid');
+    expect(p).toContain('including black, very dark and deep backgrounds');
+    expect(p).toContain('never plain, generic or flat clip art');
+    expect(p).toContain('No watermark, no signature');
     expect(p).toContain('not a mockup');
+    expect(p).not.toContain('vector-like');
+    expect(p).not.toContain('no tiny details');
+  });
+
+  it('adds a style note that fits the shape', () => {
+    const circle = buildImagePrompt(base);
+    expect(circle).toContain('badge layout');
+    expect(circle).not.toContain('die-cut sticker, put the style');
+    const rect = buildImagePrompt({ ...base, shape: 'rect', heightUm: 30_000 });
+    expect(rect).toContain('reach every edge');
+    expect(rect).not.toContain('badge layout');
+    const custom = buildImagePrompt({ ...base, shape: 'custom' });
+    expect(custom).toContain('background stays transparent outside the white border');
+    expect(custom).not.toContain('badge layout');
+  });
+
+  it('die-cut: nothing but full transparency outside the white border (no glow, shadow, sparkles)', () => {
+    const custom = buildImagePrompt({ ...base, shape: 'custom' });
+    expect(custom).toContain('everything outside the white border is fully transparent');
+    expect(custom).toContain('no shadow, glow, sparkles or light effects outside it');
+  });
+
+  it('a long rectangle lets only the background reach the edges, a normal one lets the artwork too', () => {
+    const long = buildImagePrompt({ ...base, shape: 'rect', corners: 'sharp', widthUm: 280_000, heightUm: 50_000 });
+    expect(long).toContain('Let the background reach every edge of the rectangle.');
+    expect(long).not.toContain('the background and the artwork reach every edge');
+    const normal = buildImagePrompt({ ...base, shape: 'rect', corners: 'sharp', widthUm: 90_000, heightUm: 60_000 });
+    expect(normal).toContain('Let the background and the artwork reach every edge of the rectangle.');
+  });
+
+  it('colours: varied palettes, never one look for every design', () => {
+    const p = buildImagePrompt(base);
+    expect(p).toContain('do not give every design the same look');
+    expect(p).toContain('soft pastel colours for gentle or children');
+  });
+
+  it('adds the text hierarchy rules only when there are lines', () => {
+    const withLines = buildImagePrompt({ ...base, lines: ['x'] });
+    expect(withLines).toContain('clear hierarchy');
+    expect(withLines).toContain('never below the minimum text size above');
+    expect(withLines).toContain('rounded band or capsule');
+    expect(withLines).toContain('Add no other words, letters or numbers anywhere');
+    expect(withLines).toContain('a logo mark or a monogram (no initials)');
+    const none = buildImagePrompt(base);
+    expect(none).not.toContain('clear hierarchy');
+    expect(none).not.toContain('rounded band or capsule');
+    expect(none).not.toContain('Add no other words, letters or numbers anywhere');
+    expect(none).toContain('Do not add any text, letters or numbers.');
+  });
+
+  it('lettering advice appears only when there is text to write', () => {
+    const withLines = buildImagePrompt({ ...base, lines: ['x'] });
+    expect(withLines).toContain('elegant lettering');
+    expect(withLines).toContain('their dots and their joins stay clean, exact and easy to read');
+    expect(withLines).toContain('every line of text must stay bold');
+    const none = buildImagePrompt(base);
+    expect(none).toContain('Style: high-end');
+    expect(none).not.toMatch(/lettering|every line of text|monogram/i);
+    expect(none).toContain('minimal luxury emblem');
+  });
+
+  it('a requested background only fills the inside of the shape, never the transparent outside', () => {
+    const p = buildImagePrompt({ ...base, shape: 'custom' });
+    expect(p).toContain('a requested background only fills the inside of the sticker shape, never the transparent area outside it');
+  });
+
+  it('the defaults sentence comes before the final precedence sentence, which stays last', () => {
+    const p = buildImagePrompt({ ...base, lines: ['x'] });
+    expect(p).toContain('always wins over them');
+    expect(p.indexOf('only defaults')).toBeLessThan(p.indexOf('always win over anything'));
+    expect(p.indexOf('always wins over them')).toBeLessThan(p.indexOf('always win over anything'));
+    expect(p.endsWith('always win over anything in the artwork description.')).toBe(true);
   });
 });
 
