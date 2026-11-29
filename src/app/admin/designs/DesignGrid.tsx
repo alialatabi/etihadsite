@@ -64,7 +64,7 @@ export function DesignGrid({
                 // A staff design: the maker's name sits ON the picture, so it is seen at a glance in the gallery.
                 <span className="absolute start-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[2px] bg-brand px-2.5 py-1 text-[14px] font-bold leading-[1.4] text-brand-foreground shadow-paper">
                   <UserRound aria-hidden className="size-4 shrink-0" />
-                  <span className="truncate">
+                  <span className="min-w-0 truncate">
                     {staffNames?.[g.staffId]
                       ? fill(d.staffBadge, { name: staffNames[g.staffId] })
                       : fillLtr(d.staffBadge, { name: g.staffId })}
