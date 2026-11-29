@@ -40,8 +40,11 @@ export interface SizeLockButton {
   onToggle: () => void;
 }
 
-/** The lock toggle: closed (filled) = the other side follows the design's ratio, open = both sides are typed freely. */
-function LockToggle({ lock }: { lock: SizeLockButton }) {
+/**
+ * The lock toggle: closed (filled) = the other side follows the design's ratio, open = both sides are typed freely.
+ * Also used between the size boxes of the staff sheets page and the staff designer's result.
+ */
+export function LockToggle({ lock }: { lock: SizeLockButton }) {
   const Icon = lock.locked ? Lock : LockOpen;
   return (
     <button

@@ -12,9 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SheetPreview } from '@/components/builder/SheetPreview';
 import { SizeField } from '@/components/builder/SizeField';
 import { safeFormatCm } from '@/components/builder/safe';
+import { LockToggle } from '@/components/builder/steps/SizeFields';
 import { uploadLimitMb } from '@/lib/upload-limit';
 import { cn } from '@/lib/utils';
-import { MAX_STAFF_FILE_BYTES, STAFF_SHAPES, type StaffCardState, type StaffCardView, type StaffProblem, type StaffShape } from './staff-logic';
+import { MAX_STAFF_FILE_BYTES, STAFF_SHAPES, cardCanLock, type StaffCardState, type StaffCardView, type StaffProblem, type StaffShape } from './staff-logic';
 
 interface Props {
   card: StaffCardState;
@@ -22,6 +23,8 @@ interface Props {
   onShape: (id: string, shape: StaffShape) => void;
   onWidth: (id: string, text: string) => void;
   onHeight: (id: string, text: string) => void;
+  /** The ratio lock between the width and the height box. */
+  onLock: (id: string, locked: boolean) => void;
   onRemove: (id: string) => void;
   onDownload: (id: string) => void;
   /** A download is running: the per-card buttons wait. */
@@ -34,8 +37,9 @@ function problemText(p: StaffProblem, maxWidthUm: number | null) {
 }
 
 /** One design: thumbnail, name, shape, size, the sheet preview and its messages. */
-export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth, onHeight, onRemove, onDownload, busy }: Props) {
+export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth, onHeight, onLock, onRemove, onDownload, busy }: Props) {
   const isCircle = card.shape === 'circle';
+  const canLock = cardCanLock(card);
   const sizeProblem = view.problem?.kind === 'size';
   const msgId = `staff-msg-${card.id}`;
   const previewUrl = card.design?.previewUrl ?? null;
@@ -90,10 +94,13 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
             ) : (
               <>
                 <SizeField id={`staff-w-${card.id}`} label={builder.size.width} value={card.widthText} onChange={(t) => onWidth(card.id, t)} invalid={sizeProblem} describedBy={msgId} inputClassName={cn(fieldCls.input, 'text-center')} />
+                {canLock && <LockToggle lock={{ locked: card.locked, onToggle: () => onLock(card.id, !card.locked) }} />}
                 <SizeField id={`staff-h-${card.id}`} label={builder.size.height} value={card.heightText} onChange={(t) => onHeight(card.id, t)} invalid={sizeProblem} describedBy={msgId} inputClassName={cn(fieldCls.input, 'text-center')} />
               </>
             )}
           </div>
+
+          {canLock && <p className="text-sm text-muted-foreground">{card.locked ? builder.size.lockedHint : builder.size.unlockedHint}</p>}
 
           <div id={msgId} aria-live="polite" className="space-y-2">
             {view.problem && (
@@ -114,7 +121,7 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
         </div>
 
         <div className="mx-auto w-full max-w-44 shrink-0 sm:mx-0 sm:w-44">
-          <SheetPreview layout={view.layout} previewUrl={previewUrl} />
+          <SheetPreview layout={view.layout} previewUrl={previewUrl} stretch={view.stretch} />
         </div>
       </div>
     </li>

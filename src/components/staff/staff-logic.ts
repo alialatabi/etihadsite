@@ -6,7 +6,10 @@
  */
 import { dpiFor, dpiStatus, pdfPrefillUm } from '@/components/builder/logic';
 import { safeDerive, safeFormatCm, safeLayout, safeMaxWidth, safeParseCm } from '@/components/builder/safe';
+import { canLockSize, dpiForStretched, isStretched, relockWidthUm, sizeIsFree, sizeLimitAspect } from '@/components/builder/size-lock';
+import { decodeDesign } from '@/lib/design/decode.client';
 import { prepareOriginalArtwork } from '@/lib/design/original.client';
+import { stretchedUpload } from '@/lib/design/stretch.client';
 import type { PrepareError } from '@/lib/design/prepare.client';
 import { reportClientError } from '@/lib/monitoring/report.client';
 import type {
@@ -47,6 +50,12 @@ export interface StaffCardState {
   /** The field the employee typed last; when the design finishes decoding, that one is kept. */
   lastEdited: 'width' | 'height';
   sizeUm: SizeUm | null;
+  /**
+   * The ratio lock (the website's size step, owner 2026-11-29). Locked (the default): the other side follows the
+   * design. Open: width and height are typed freely and the design is stretched to them in the PDF. Only a rectangle
+   * or a custom shape with a decoded design has it.
+   */
+  locked: boolean;
 }
 
 export type StaffAction =
@@ -55,6 +64,7 @@ export type StaffAction =
   | { type: 'shape'; id: string; shape: StaffShape }
   | { type: 'width'; id: string; text: string }
   | { type: 'height'; id: string; text: string }
+  | { type: 'lock'; id: string; locked: boolean }
   | { type: 'remove'; id: string };
 
 /** Shape and corners in the website's vocabulary. */
@@ -67,6 +77,34 @@ export function baseShape(s: StaffShape): { shape: Shape; corners?: Corners } {
 /** The aspect the size lock uses: a circle is always 1, otherwise the design's. */
 function aspectOf(shape: StaffShape, design: DesignSource | null): number {
   return shape === 'circle' || !design ? 1 : design.pxWidth / design.pxHeight;
+}
+
+/** The card has the lock button (a rectangle or a custom shape whose design is decoded). */
+export function cardCanLock(card: StaffCardState): boolean {
+  return canLockSize(baseShape(card.shape).shape, card.design !== null);
+}
+
+/** The lock is open on a card that has it: both sides are typed freely. */
+function isFree(card: StaffCardState): boolean {
+  return sizeIsFree({ shape: baseShape(card.shape).shape, hasDesign: card.design !== null, locked: card.locked });
+}
+
+/** The typed ratio differs from the design's: the design is stretched (preview, quality, PDF). */
+export function cardStretched(card: StaffCardState): boolean {
+  return isStretched({
+    shape: baseShape(card.shape).shape,
+    hasDesign: card.design !== null,
+    locked: card.locked,
+    size: card.sizeUm,
+    aspect: aspectOf(card.shape, card.design),
+  });
+}
+
+/** The size of two freely typed sides (null until both parse). */
+function freeSize(widthText: string, heightText: string): SizeUm | null {
+  const w = safeParseCm(widthText);
+  const h = safeParseCm(heightText);
+  return w && h ? { widthUm: w, heightUm: h } : null;
 }
 
 /** Both inputs show a size (a circle has no height field). */
@@ -106,6 +144,7 @@ export function staffReducer(state: StaffCardState[], action: StaffAction): Staf
           heightText: '',
           lastEdited: 'width',
           sizeUm: null,
+          locked: true,
         }),
       );
       return added.length ? [...state, ...added] : state;
@@ -118,6 +157,9 @@ export function staffReducer(state: StaffCardState[], action: StaffAction): Staf
         if (!action.outcome.ok) return { ...card, status: 'error', design: null, error: action.outcome.error };
         const design = action.outcome.source;
         const ready: StaffCardState = { ...card, status: 'ready', design, error: null };
+        // Lock open (a re-decode after a shape change): the two typed sides are the size, whatever the new design's ratio.
+        const typed = isFree(ready) ? freeSize(card.widthText, card.heightText) : null;
+        if (typed) return { ...ready, sizeUm: typed };
         const shape = baseShape(card.shape).shape;
         const h = card.shape !== 'circle' && card.lastEdited === 'height' ? safeParseCm(card.heightText) : null;
         if (h) return withSize(ready, safeDerive(shape, aspectOf(card.shape, design), { heightUm: h }));
@@ -131,7 +173,10 @@ export function staffReducer(state: StaffCardState[], action: StaffAction): Staf
         if (card.shape === action.shape) return card;
         let next: StaffCardState = { ...card, shape: action.shape };
         const w = safeParseCm(card.widthText);
-        if (w) next = withSize(next, safeDerive(baseShape(next.shape).shape, aspectOf(next.shape, card.design), { widthUm: w }));
+        // Lock open on the new shape: both typed sides stay (an empty height, as after a circle, starts at the design's ratio).
+        const typed = isFree(next) ? freeSize(card.widthText, card.heightText) : null;
+        if (typed) next = { ...next, sizeUm: typed };
+        else if (w) next = withSize(next, safeDerive(baseShape(next.shape).shape, aspectOf(next.shape, card.design), { widthUm: w }));
         else next = { ...next, heightText: next.shape === 'circle' ? '' : next.heightText };
         // Only 'custom' changes how a file is decoded (alpha trim, alpha required).
         if ((action.shape === 'custom') !== (card.shape === 'custom')) {
@@ -143,6 +188,7 @@ export function staffReducer(state: StaffCardState[], action: StaffAction): Staf
       return update(state, action.id, (card) => {
         const um = safeParseCm(action.text);
         const base: StaffCardState = { ...card, widthText: action.text, lastEdited: 'width' };
+        if (isFree(card)) return { ...base, sizeUm: freeSize(action.text, card.heightText) };
         if (!um) return { ...base, sizeUm: null, heightText: card.shape !== 'circle' && !action.text.trim() ? '' : card.heightText };
         const d = safeDerive(baseShape(card.shape).shape, aspectOf(card.shape, card.design), { widthUm: um });
         return { ...base, sizeUm: d, heightText: card.shape === 'circle' ? '' : safeFormatCm(d.heightUm) };
@@ -151,9 +197,19 @@ export function staffReducer(state: StaffCardState[], action: StaffAction): Staf
       return update(state, action.id, (card) => {
         const um = safeParseCm(action.text);
         const base: StaffCardState = { ...card, heightText: action.text, lastEdited: 'height' };
+        if (isFree(card)) return { ...base, sizeUm: freeSize(card.widthText, action.text) };
         if (!um) return { ...base, sizeUm: null, widthText: !action.text.trim() ? '' : card.widthText };
         const d = safeDerive(baseShape(card.shape).shape, aspectOf(card.shape, card.design), { heightUm: um });
         return { ...base, sizeUm: d, widthText: safeFormatCm(d.widthUm) };
+      });
+    case 'lock':
+      return update(state, action.id, (card) => {
+        if (card.locked === action.locked) return card;
+        const next: StaffCardState = { ...card, locked: action.locked };
+        // Closing the lock: the width stays (the typed one, else the last good size's) and the height follows the design again.
+        if (!action.locked || !cardCanLock(card)) return next;
+        const w = relockWidthUm(safeParseCm(card.widthText), card.sizeUm);
+        return w ? withSize(next, safeDerive(baseShape(card.shape).shape, aspectOf(card.shape, card.design), { widthUm: w })) : next;
       });
   }
 }
@@ -188,10 +244,12 @@ export interface StaffCardView {
   lowDpi: boolean;
   /** Ready to print: decoded, a size, a layout. */
   valid: boolean;
+  /** The lock is open and the typed ratio differs from the design: it is stretched (preview and PDF). */
+  stretch: boolean;
 }
 
 export function cardView(card: StaffCardState, layoutSettings: LayoutSettings, quality: QualitySettings): StaffCardView {
-  const empty: StaffCardView = { spec: null, layout: null, problem: null, maxWidthUm: null, dpi: null, lowDpi: false, valid: false };
+  const empty: StaffCardView = { spec: null, layout: null, problem: null, maxWidthUm: null, dpi: null, lowDpi: false, valid: false, stretch: false };
   if (card.status === 'error' && card.error) return { ...empty, problem: { kind: 'decode', error: card.error } };
 
   const isCircle = card.shape === 'circle';
@@ -203,18 +261,22 @@ export function cardView(card: StaffCardState, layoutSettings: LayoutSettings, q
   if (!spec) return empty;
 
   const outcome = safeLayout(spec, layoutSettings);
-  const dpi = card.design ? dpiFor(card.design, spec) : null;
+  const stretch = cardStretched(card);
+  // A stretched design: the worse axis decides (the stretched one has no more detail than the file had).
+  const dpi = card.design ? (stretch ? dpiForStretched(card.design, spec) : dpiFor(card.design, spec)) : null;
   const lowDpi = dpiStatus(dpi, quality) !== 'ok';
   if (!outcome.ok) {
     let maxWidthUm: number | null = null;
     if (outcome.reason === 'too_big_for_page') {
       const probe: StickerSpec = { ...spec, widthUm: 50_000, heightUm: 50_000 };
-      const m = safeMaxWidth(aspectOf(card.shape, card.design), probe, layoutSettings);
+      // Lock open: the biggest size at the TYPED ratio (the sticker is as wide and tall as typed).
+      const aspect = sizeLimitAspect({ free: isFree(card), size: card.sizeUm, aspect: aspectOf(card.shape, card.design) });
+      const m = safeMaxWidth(aspect, probe, layoutSettings);
       maxWidthUm = m && m > 0 ? m : null;
     }
-    return { ...empty, spec, dpi, lowDpi, maxWidthUm, problem: { kind: 'size', reason: outcome.reason } };
+    return { ...empty, spec, dpi, lowDpi, maxWidthUm, stretch, problem: { kind: 'size', reason: outcome.reason } };
   }
-  return { ...empty, spec, layout: outcome.layout, dpi, lowDpi, valid: card.status === 'ready' && card.design !== null };
+  return { ...empty, spec, layout: outcome.layout, dpi, lowDpi, stretch, valid: card.status === 'ready' && card.design !== null };
 }
 
 /** `cardView` memoised per card object: the reducer keeps every untouched card's identity. */
@@ -286,6 +348,28 @@ export type StaffFileResult =
   | { ok: false; reason: 'build'; cardId: string; fileName: string };
 
 /**
+ * The artwork of a STRETCHED design (lock open, another ratio than the file's). The sheet drawing always cover-fits the
+ * artwork into its cell, so the file is first drawn at the typed ratio in the browser (stretch.client.ts, the same
+ * renderer as the website's order), read back as a design, and then prepared like any other file. The stretched file
+ * goes through a canvas: a CMYK original comes out as RGB, and a PDF loses its vector quality.
+ * A failure to stretch throws (buildStaffFile reports it as a build error).
+ */
+async function prepareStretched(design: DesignSource, spec: StickerSpec): Promise<ReturnType<typeof prepareOriginalArtwork>> {
+  const file = await stretchedUpload(design, spec, MAX_STAFF_FILE_BYTES);
+  const decoded = await decodeDesign(file, { shape: spec.shape, maxBytes: MAX_STAFF_FILE_BYTES });
+  if (!decoded.ok) throw new Error(`stretched design did not decode: ${decoded.error}`);
+  try {
+    return await prepareOriginalArtwork(decoded.source, spec);
+  } finally {
+    try {
+      URL.revokeObjectURL(decoded.source.previewUrl);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+/**
  * One design's PDF: prepare its artwork, then build a one-page PDF. pdf-lib is loaded only here
  * (dynamic import). `fileName` is the name the PDF will be saved under.
  */
@@ -301,7 +385,7 @@ export async function buildStaffFile(
     if (!spec || !card.design) return { ok: false, reason: 'build', ...failed };
     const outcome = safeLayout(spec, layoutSettings);
     if (!outcome.ok) return { ok: false, reason: 'build', ...failed };
-    const prepared = await prepareOriginalArtwork(card.design, spec);
+    const prepared = cardStretched(card) ? await prepareStretched(card.design, spec) : await prepareOriginalArtwork(card.design, spec);
     if (!prepared.ok) {
       // prepareOriginalArtwork (like prepareArtwork) turns every throw (canvas too big, toBlob, memory) into 'corrupt'; this design already decoded on this page.
       // The one exception: a failed load of the pdf-lib chunk throws out of it on purpose and lands in the catch below ('build').

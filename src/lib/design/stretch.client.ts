@@ -26,9 +26,15 @@ const MAX_SHRINKS = 5;
 /** The stretched files already made, per original file: the same design at the same size is encoded once (a retry reuses it). */
 const made = new WeakMap<File, Map<string, Promise<File>>>();
 
-/** The design stretched to `spec`, as a file ready to upload. Cached per (design file, shape, size, limit). Rejects when it cannot be made. */
-export function stretchedUpload(design: DesignSource, spec: StickerSpec, maxBytes: number): Promise<File> {
-  const key = `${spec.shape}:${spec.widthUm}x${spec.heightUm}:${maxBytes}`;
+export interface StretchOptions {
+  /** Always a PNG, also for an opaque rectangle (the staff designer's download is a PNG). Default: JPEG for an opaque rectangle. */
+  png?: boolean;
+}
+
+/** The design stretched to `spec`, as a file ready to upload. Cached per (design file, shape, size, limit, format). Rejects when it cannot be made. */
+export function stretchedUpload(design: DesignSource, spec: StickerSpec, maxBytes: number, opts: StretchOptions = {}): Promise<File> {
+  const png = opts.png === true;
+  const key = `${spec.shape}:${spec.widthUm}x${spec.heightUm}:${maxBytes}${png ? ':png' : ''}`;
   let perFile = made.get(design.file);
   if (!perFile) {
     perFile = new Map();
@@ -36,15 +42,17 @@ export function stretchedUpload(design: DesignSource, spec: StickerSpec, maxByte
   }
   const hit = perFile.get(key);
   if (hit) return hit;
-  const p = renderStretched(design, spec, maxBytes);
+  const p = renderStretched(design, spec, maxBytes, png);
   perFile.set(key, p);
   p.catch(() => perFile.delete(key)); // a failure is not remembered: the next try renders again
   return p;
 }
 
-async function renderStretched(design: DesignSource, spec: StickerSpec, maxBytes: number): Promise<File> {
+async function renderStretched(design: DesignSource, spec: StickerSpec, maxBytes: number, png: boolean): Promise<File> {
   // The alpha is kept when the shape needs it, or the file has some (the server keeps a rectangle's alpha too).
   const keepAlpha = spec.shape === 'custom' || (design.kind !== 'pdf' && design.hasAlpha);
+  // A forced PNG of an opaque design is still drawn on white (no transparency appears that was not there).
+  const asPng = keepAlpha || png;
   let source: Blob | File = design.file;
   let from = design.trim ?? { left: 0, top: 0, width: design.pxWidth, height: design.pxHeight };
   if (design.kind === 'pdf') {
@@ -57,10 +65,10 @@ async function renderStretched(design: DesignSource, spec: StickerSpec, maxBytes
     if (design.kind === 'pdf') from = { left: 0, top: 0, width: bitmap.width, height: bitmap.height };
     let size = stretchTargetPx(from.width, from.height, spec.widthUm, spec.heightUm, { maxSide: MAX_CANVAS_SIDE, maxPixels: MAX_CANVAS_PIXELS });
     for (let i = 0; i <= MAX_SHRINKS; i++) {
-      const blob = await draw(bitmap, from, size, keepAlpha);
+      const blob = await draw(bitmap, from, size, keepAlpha, asPng);
       if (blob.size <= maxBytes) {
         const base = design.file.name.replace(/\.[^.]*$/, '') || 'design';
-        return new File([blob], `${base}${keepAlpha ? '.png' : '.jpg'}`, { type: keepAlpha ? 'image/png' : 'image/jpeg' });
+        return new File([blob], `${base}${asPng ? '.png' : '.jpg'}`, { type: asPng ? 'image/png' : 'image/jpeg' });
       }
       size = shrinkForLimit(size.width, size.height, blob.size, maxBytes);
     }
@@ -75,6 +83,7 @@ async function draw(
   from: { left: number; top: number; width: number; height: number },
   size: { width: number; height: number },
   keepAlpha: boolean,
+  asPng: boolean,
 ): Promise<Blob> {
   const canvas = makeCanvas(size.width, size.height);
   try {
@@ -86,7 +95,7 @@ async function draw(
     }
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bitmap, from.left, from.top, from.width, from.height, 0, 0, size.width, size.height);
-    return keepAlpha ? await canvasToBlob(canvas, 'image/png') : await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
+    return asPng ? await canvasToBlob(canvas, 'image/png') : await canvasToBlob(canvas, 'image/jpeg', JPEG_QUALITY);
   } finally {
     releaseCanvas(canvas);
   }

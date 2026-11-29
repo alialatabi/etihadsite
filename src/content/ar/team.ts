@@ -19,6 +19,9 @@ export const team = {
   shape: 'الشكل',
   size: 'القياس (سم)',
   download: 'نزّل التصميم PNG',
+  /** The size box under a finished design: with the lock open the downloaded PNG is stretched to it. */
+  fileSize: 'قياس التصميم (سم)',
+  stretchFailed: 'ما كدرنا نمط التصميم على هذا القياس. جرّب قياس ثاني، أو سد القفل ونزّله مثل ما هو.',
   newDesign: 'تصميم جديد',
   savedNote: 'كل تصميم ينحفظ بمعرض التصاميم بالإدارة.',
   /** {n} = the daily limit. */

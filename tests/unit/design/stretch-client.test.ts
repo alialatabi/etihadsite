@@ -80,6 +80,19 @@ describe('stretchedUpload (raster)', () => {
     expect(mock.bitmaps.every((b) => b.closed)).toBe(true);
   });
 
+  it('{ png: true } makes an opaque rectangle a PNG on white (the staff designer download), cached apart from the JPEG', async () => {
+    const bytes = await picture(40, 40, () => RED, 'jpeg');
+    const d = design(bytes, 'jpeg', { px: [40, 40], hasAlpha: false, name: 'softy.png' });
+    const png = await stretchedUpload(d, rect(80, 40), 15 * MB, { png: true });
+    expect(png.type).toBe('image/png');
+    expect(png.name).toBe('softy.png');
+    const p = await pixels(png);
+    expect([p.width, p.height]).toEqual([80, 40]);
+    expect(p.at(40, 20)[3]).toBe(255); // drawn on the white fill: nothing became transparent
+    const jpeg = await stretchedUpload(d, rect(80, 40), 15 * MB);
+    expect(jpeg.type).toBe('image/jpeg');
+  });
+
   it('a wider order keeps the height and widens', async () => {
     const bytes = await picture(40, 40, () => RED, 'jpeg');
     const file = await stretchedUpload(design(bytes, 'jpeg', { px: [40, 40], hasAlpha: false }), rect(80, 40), 15 * MB);

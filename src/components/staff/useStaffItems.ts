@@ -96,9 +96,10 @@ export function useStaffItems(layoutSettings: LayoutSettings, quality: QualitySe
   const setShape = useCallback((id: string, shape: StaffShape) => dispatch({ type: 'shape', id, shape }), []);
   const setWidth = useCallback((id: string, text: string) => dispatch({ type: 'width', id, text }), []);
   const setHeight = useCallback((id: string, text: string) => dispatch({ type: 'height', id, text }), []);
+  const setLock = useCallback((id: string, locked: boolean) => dispatch({ type: 'lock', id, locked }), []);
 
   const viewOf = useMemo(() => createViewCache(layoutSettings, quality), [layoutSettings, quality]);
   const views = cards.map(viewOf);
 
-  return { cards, views, ready: canDownload(views), tooMany, add, remove, setShape, setWidth, setHeight };
+  return { cards, views, ready: canDownload(views), tooMany, add, remove, setShape, setWidth, setHeight, setLock };
 }

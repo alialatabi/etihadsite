@@ -5,8 +5,11 @@ import { aiErrorMessage, maxWidthAtSize, type AiErrorCode } from '@/components/b
 import type { AiEndpoints } from '@/components/builder/ai/api';
 import type { AiHost } from '@/components/builder/ai/useAiDesign';
 import { fillLtr } from '@/components/fill-ltr';
+import { editHeight, editWidth, sizeFromWidthUm } from '@/components/builder/multi-logic';
 import { safeFormatCm, safeLayout, safeParseCm } from '@/components/builder/safe';
+import { canLockSize, isStretched } from '@/components/builder/size-lock';
 import type { SizeIds } from '@/components/builder/steps/SizeFields';
+import { aiAcceptedSize } from '@/lib/ai/accepted-size';
 import { STAFF_IMAGE_DAILY_LIMIT } from '@/lib/ai/config';
 import { umToCm } from '@/lib/units';
 import type { AiUsageRow, Corners, LayoutOutcome, LayoutSettings, Shape, ShopSettings, StickerSpec } from '@/lib/types';
@@ -110,6 +113,53 @@ export function teamHost(p: {
   settings: ShopSettings;
 }): AiHost {
   return { ...p, startAi: () => {}, showDesignStep: () => {}, goTo: () => false, acceptAi: async () => true };
+}
+
+/* ───────────── the finished design's size (the ratio lock, owner 2026-11-29: «مط بعد التصميم») ───────────── */
+
+/** The stretched PNG is made in the browser and never uploaded; this only stops a runaway file. */
+export const TEAM_STRETCH_MAX_BYTES = 50 * 1024 * 1024;
+
+export const TEAM_RESULT_SIZE_IDS: SizeIds = { width: 'team-result-width', height: 'team-result-height', msg: 'team-result-size-msg' };
+
+/** The result has the lock: a rectangle or a custom shape (a circle is always round). */
+export const teamResultCanLock = (shape: Shape): boolean => canLockSize(shape, true);
+
+/** The size boxes under a finished design start at the size it gets when used (the website's accept rule). */
+export function teamResultStartTexts(madeFor: { shape: Shape; widthUm: number; heightUm: number }, aspect: number): SizeTexts {
+  const d = aiAcceptedSize(madeFor.shape, madeFor, aspect);
+  return { widthText: safeFormatCm(d.widthUm), heightText: safeFormatCm(d.heightUm) };
+}
+
+/** One side typed under the result. Locked: the other side follows the design's ratio. Open: both are free. */
+export function teamResultSizeEdit(p: { shape: Shape; aspect: number; locked: boolean }, side: 'width' | 'height', text: string, current: SizeTexts): SizeTexts {
+  if (!p.locked) return side === 'width' ? { ...current, widthText: text } : { ...current, heightText: text };
+  const e = side === 'width' ? editWidth(p.shape, p.aspect, text, current.heightText) : editHeight(p.shape, p.aspect, text, current.widthText);
+  return { widthText: e.widthText, heightText: e.heightText };
+}
+
+/** Closing the lock again: the width stays and the height follows the design. */
+export function teamResultRelock(p: { shape: Shape; aspect: number }, current: SizeTexts): SizeTexts {
+  const w = safeParseCm(current.widthText);
+  if (!w) return current;
+  const d = sizeFromWidthUm(p.shape, p.aspect, w);
+  return { widthText: d.widthText, heightText: d.heightText };
+}
+
+export interface TeamResultSize {
+  size: { widthUm: number; heightUm: number } | null;
+  /** The lock is open and the typed ratio is not the design's: the download is stretched to `size`. */
+  stretch: boolean;
+  /** A box holds something that is not a size (the download then waits). */
+  invalid: boolean;
+}
+
+export function teamResultSize(p: { shape: Shape; aspect: number; locked: boolean }, t: SizeTexts): TeamResultSize {
+  const w = safeParseCm(t.widthText);
+  const h = safeParseCm(t.heightText);
+  const size = w && h ? { widthUm: w, heightUm: h } : null;
+  const stretch = isStretched({ shape: p.shape, hasDesign: true, locked: p.locked, size, aspect: p.aspect });
+  return { size, stretch, invalid: !p.locked && !size };
 }
 
 /** Western digits, cm: softy-circle-5x5.png, softy-rect-7.5x3.png. From what the image was made for, never from the controls. */

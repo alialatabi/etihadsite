@@ -120,7 +120,7 @@ export function StaffSheets({ layoutSettings, quality }: { layoutSettings: Layou
       {n > 0 && (
         <ul className="space-y-4">
           {s.cards.map((card, i) => (
-            <StaffCard key={card.id} card={card} view={s.views[i]} onShape={s.setShape} onWidth={s.setWidth} onHeight={s.setHeight} onRemove={s.remove} onDownload={downloadOne} busy={busy} />
+            <StaffCard key={card.id} card={card} view={s.views[i]} onShape={s.setShape} onWidth={s.setWidth} onHeight={s.setHeight} onLock={s.setLock} onRemove={s.remove} onDownload={downloadOne} busy={busy} />
           ))}
         </ul>
       )}

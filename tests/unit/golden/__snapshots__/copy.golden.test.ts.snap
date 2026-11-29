@@ -1241,6 +1241,8 @@ exports[`golden: Arabic copy (@/content/ar) > export "team" 1`] = `
   "shape": "الشكل",
   "size": "القياس (سم)",
   "download": "نزّل التصميم PNG",
+  "fileSize": "قياس التصميم (سم)",
+  "stretchFailed": "ما كدرنا نمط التصميم على هذا القياس. جرّب قياس ثاني، أو سد القفل ونزّله مثل ما هو.",
   "newDesign": "تصميم جديد",
   "savedNote": "كل تصميم ينحفظ بمعرض التصاميم بالإدارة.",
   "limitReached": "خلصت محاولاتك لليوم ({n}). ارجع باچر.",
@@ -1252,13 +1254,13 @@ exports[`golden: Arabic copy (@/content/ar) > export "team" 2`] = `
 {
   "arrays": 0,
   "booleans": 0,
-  "chars": 337,
+  "chars": 436,
   "functions": 0,
   "nulls": 0,
   "numbers": 0,
   "objects": 2,
-  "sha256OfRawJson": "75b7507f148fbce0f05402c434b7b514c7bb7ce74daba0de093b345c31d01eae",
-  "strings": 17,
+  "sha256OfRawJson": "e6e1f52e58853b359312caca1aa6cd70cfdc5581cbafc6f8ff786229fc4cea6a",
+  "strings": 19,
 }
 `;
 

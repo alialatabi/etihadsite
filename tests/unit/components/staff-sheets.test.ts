@@ -62,7 +62,7 @@ const design = (name: string, w: number, h: number): DesignSource => ({
 });
 const run = (actions: StaffAction[], from: StaffCardState[] = []) => actions.reduce(staffReducer, from);
 const add = (...names: string[]): StaffAction => ({ type: 'add', items: names.map((n) => ({ id: `${n}-0`, file: file(n) })) });
-const noop = { onShape() {}, onWidth() {}, onHeight() {}, onRemove() {}, onDownload() {}, busy: false };
+const noop = { onShape() {}, onWidth() {}, onHeight() {}, onLock() {}, onRemove() {}, onDownload() {}, busy: false };
 
 /** A card that is decoded and has the typed width (cm). */
 function ready(name: string, w: number, h: number, widthCm: string, shape: 'circle' | 'rounded' | 'sharp' = 'circle'): StaffCardState[] {
