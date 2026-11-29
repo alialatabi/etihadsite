@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Download, FileText, MessageCircle } from 'lucide-react';
+import { Download, FileText, MessageCircle, UserRound } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { Pill, btn } from '@/components/admin/kit';
@@ -52,23 +52,29 @@ export function DesignGrid({
             key={g.id}
             className="flex flex-col gap-2 overflow-hidden rounded-[2px] bg-white p-2 shadow-paper sm:gap-3 sm:p-3"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- admin-only, auth-guarded route; next/image would re-fetch it unauthenticated */}
-            <img
-              src={`/api/admin/designs/${g.uploadId}/image?thumb=1`}
-              alt=""
-              loading="lazy"
-              className="aspect-square w-full rounded-[2px] bg-news object-contain"
-            />
-            <div className="flex flex-col gap-2 px-1 pb-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[14px] font-medium leading-[1.4] text-ink-muted">{formatBaghdad(g.createdAt)}</span>
-                {g.staffId ? (
-                  <Pill tone="info">
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element -- admin-only, auth-guarded route; next/image would re-fetch it unauthenticated */}
+              <img
+                src={`/api/admin/designs/${g.uploadId}/image?thumb=1`}
+                alt=""
+                loading="lazy"
+                className="aspect-square w-full rounded-[2px] bg-news object-contain"
+              />
+              {g.staffId ? (
+                // A staff design: the maker's name sits ON the picture, so it is seen at a glance in the gallery.
+                <span className="absolute start-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[2px] bg-brand px-2.5 py-1 text-[14px] font-bold leading-[1.4] text-brand-foreground shadow-paper">
+                  <UserRound aria-hidden className="size-4 shrink-0" />
+                  <span className="truncate">
                     {staffNames?.[g.staffId]
                       ? fill(d.staffBadge, { name: staffNames[g.staffId] })
                       : fillLtr(d.staffBadge, { name: g.staffId })}
-                  </Pill>
-                ) : null}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-2 px-1 pb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[14px] font-medium leading-[1.4] text-ink-muted">{formatBaghdad(g.createdAt)}</span>
                 {g.orderId ? (
                   <Link
                     href={`/admin/orders/${g.orderId}`}
