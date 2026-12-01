@@ -8,6 +8,7 @@ import { ctaCls, SectionTitle } from '@/components/collage';
 import { cn } from '@/lib/utils';
 import { whatsappHref } from '@/components/shell/whatsapp';
 import { stretchedUpload } from '@/lib/design/stretch.client';
+import { postProtectedStretch } from './orderApi';
 import type { ShopSettings } from '@/lib/types';
 import { MobilePreview, PreviewPanel } from './PreviewPanels';
 import { RestoreSkeleton } from './RestoreSkeleton';
@@ -19,7 +20,8 @@ import { SizeStep } from './steps/SizeStep';
 import { StartStep } from './steps/StartStep';
 import { stretchSubmit } from './size-lock';
 import { useAiDesign } from './ai/useAiDesign';
-import { aiBusy, showViewResult } from './ai/ai-logic';
+import { aiBusy, phoneGateOpen, resultShown, showViewResult } from './ai/ai-logic';
+import { PhoneGateDialog } from './ai/PhoneGateDialog';
 import { CUSTOMER_FIELD_IDS, STEPS, seedUploadId, toCustomerInfo } from './logic';
 import { submitExtras } from './multi-logic';
 import { useBuilder } from './useBuilder';
@@ -45,6 +47,13 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
   const ai = useAiDesign(b, aiReady);
   const sub = useSubmitOrder(settings.maxUploadBytes);
   const { consumeRestoredStep } = b;
+  // The phone gate: an AI result is on screen and this device has not given a phone yet. While it is open the dialog owns
+  // focus (no step-heading focus below), and accept / retry are off (AiResult).
+  const gateOpen = phoneGateOpen({ resultShown: ai.result !== undefined && resultShown(ai.phase, true), hasLead: b.hasLead });
+  const gateOpenRef = useRef(gateOpen);
+  useEffect(() => {
+    gateOpenRef.current = gateOpen;
+  }, [gateOpen]);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
   const navRowRef = useRef<HTMLDivElement>(null);
@@ -90,6 +99,7 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
       return;
     }
     if (consumeRestoredStep()) return; // a reload put the customer back on this step: do not scroll to it
+    if (gateOpenRef.current) return; // the phone gate's focus trap is active
     headingRef.current?.focus({ preventScroll: false });
   }, [b.step, consumeRestoredStep]);
 
@@ -112,7 +122,17 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
     // first use, here at submit), so that upload is never the accepted AI one. That generation is named for the «ordered» mark.
     const design = b.design;
     const spec = b.spec;
-    const plan = stretchSubmit({ stretch: b.stretch, spec, seed, prepare: () => stretchedUpload(design, spec, settings.maxUploadBytes) });
+    // A protected AI design (the browser holds only a watermarked preview): the print file never leaves the server, so a
+    // stretched copy is made there from the accepted upload, and no flow uploads `design.file`.
+    const protectedAi = b.aiProtected;
+    const plan = stretchSubmit({
+      stretch: b.stretch,
+      spec,
+      seed,
+      protectedAi,
+      prepare: protectedAi ? () => Promise.reject(new Error('protected design is never stretched in the browser')) : () => stretchedUpload(design, spec, settings.maxUploadBytes),
+      ...(protectedAi && seed ? { prepareProtected: () => postProtectedStretch({ uploadId: seed, shape: spec.shape, widthUm: spec.widthUm, heightUm: spec.heightUm }) } : {}),
+    });
     void sub.submit(
       {
         design,
@@ -186,6 +206,9 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
 
         <PreviewPanel b={b} />
       </div>
+
+      {/* Public builder only (the /team designer has its own page). Cannot be closed: it ends when the phone is remembered. */}
+      <PhoneGateDialog open={gateOpen} uploadId={ai.result?.uploadId} onRemember={b.rememberLead} />
 
       {inquiry && (
         <a

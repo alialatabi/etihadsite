@@ -715,7 +715,28 @@ export type GenerateError =
   /** Staff only: the hourly in-memory guard (60 tries per account) said wait. Not the daily limit. */
   | 'rate_limited';
 export type GenerateResponse =
-  | { ok: true; uploadId: string; png: string; pxWidth: number; pxHeight: number; remainingToday: number | null }
+  | {
+      ok: true;
+      uploadId: string;
+      /**
+       * The stored print file as base64 PNG. Staff only: a customer response (`protected: true`) carries NO `png`,
+       * so a tab opened before the phone-gate deploy fails loudly instead of using a preview as the print file.
+       */
+      png?: string;
+      /** Customer only: a low-resolution, watermarked preview (base64 PNG) of the stored file. */
+      preview?: string;
+      /** pxWidth / pxHeight are always the true stored print-file pixels, never the preview's. */
+      pxWidth: number;
+      pxHeight: number;
+      remainingToday: number | null;
+      /** Customer only: the browser holds a protected preview, so no browser bytes may become the print file. */
+      protected?: true;
+      /**
+       * Customer, custom shape only: the exact alpha-trimmed box of the stored print file in print pixels. The preview's own
+       * box is a few percent off on a thin object, so the builder takes the ratio and the DPI from this instead.
+       */
+      printTrim?: { width: number; height: number };
+    }
   | { ok: false; error: GenerateError };
 
 /* ────────────────────────────── Storage adapter ────────────────────────── */
@@ -726,6 +747,10 @@ export interface StoredFileMeta {
   bytes: number;
   /** ISO 8601 */
   createdAt: string;
+  /** Set on a customer AI generation (phone gate): an order may print only this file or one derived from it. Absent on older uploads. */
+  protected?: true;
+  /** Set on a file made server-side from another upload (the stretched copy of a protected design): that upload's id. */
+  derivedFrom?: string;
 }
 
 /**
@@ -858,6 +883,19 @@ export interface StorageAdapter {
   /** Newest first. */
   aiListBlocks?(): Promise<AiBlock[]>;
 
+  /* Phone gate (optional; both adapters implement them; always call with `?.`). A phone is never logged. */
+  /** Upserts the lead (lastAt, designs + 1 when `design`) and its IP row (count + 1, lastAt, ip); no IP row when `ipKey` is ''. */
+  aiTouchLead?(phone: string, ip: string, ipKey: string, design: boolean): Promise<void>;
+  /** Sets the phone of the generation whose uploadId matches; no match = no-op. */
+  aiSetGenerationPhone?(uploadId: string, phone: string): Promise<void>;
+  /** Latest lastAt first; `search` matches the phone digits. */
+  aiListLeads?(opts: { limit: number; search?: string }): Promise<AiLeadRecord[]>;
+  aiGetLead?(phone: string): Promise<AiLeadRecord | null>;
+  /** Blocks or unblocks a phone. Never touches its IPs. */
+  aiSetLeadBlocked?(phone: string, blocked: boolean): Promise<void>;
+  /** True when the lead exists and is blocked. */
+  aiIsPhoneBlocked?(phone: string): Promise<boolean>;
+
   /* Staff designer accounts (optional; both adapters implement them). */
   staffList?(): Promise<StaffAccountRecord[]>;
   staffGet?(id: string): Promise<StaffAccountRecord | null>;
@@ -889,6 +927,8 @@ export interface AiGenerationFilter {
   ordered?: boolean;
   maker?: AiGenerationMaker;
   shape?: Shape;
+  /** Only the generations made with this normalised phone (964…). */
+  phone?: string;
   /** createdAt ≥ since (ISO 8601). */
   since?: string;
   /** createdAt < until (ISO 8601). */
@@ -924,6 +964,35 @@ export interface AiGenerationRecord {
   instructions?: string | null;
   /** The staff account that made it; absent / null for a customer. */
   staffId?: string | null;
+  /** The normalised customer phone (964…) given at the phone gate; absent / null when none (staff, older rows). */
+  phone?: string | null;
+}
+
+/** One IP a phone designed from. `ip` is the full address (like AiBlock), `ipKey` the keyed hash. */
+export interface AiLeadIp {
+  ipKey: string;
+  ip: string;
+  /** ISO 8601 */
+  firstAt: string;
+  /** ISO 8601 */
+  lastAt: string;
+  count: number;
+}
+
+/** A customer phone seen at the phone gate (kept, never purged, like customers). */
+export interface AiLeadRecord {
+  /** Normalised phone (964…). */
+  phone: string;
+  /** ISO 8601 */
+  firstAt: string;
+  /** ISO 8601 */
+  lastAt: string;
+  /** How many designs were made with this phone. */
+  designs: number;
+  blocked: boolean;
+  /** ISO 8601 */
+  blockedAt: string | null;
+  ips: AiLeadIp[];
 }
 
 /* ────────────────────────────── Staff designer accounts ────────────────── */

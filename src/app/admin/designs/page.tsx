@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, ImageOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImageOff, Phone } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, StatTile, btn, segment } from '@/components/admin/kit';
@@ -122,12 +122,18 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
           ),
         })}
         actions={
-          ipKey ? (
-            <Link href="/admin/designs" className={btn.outline}>
-              <ArrowRight aria-hidden className="size-5" />
-              {d.all}
+          <>
+            {ipKey || echo.phone ? (
+              <Link href="/admin/designs" className={btn.outline}>
+                <ArrowRight aria-hidden className="size-5" />
+                {d.all}
+              </Link>
+            ) : null}
+            <Link href="/admin/designs/phones" className={btn.outline}>
+              <Phone aria-hidden className="size-5" />
+              {d.phonesLink}
             </Link>
-          ) : null
+          </>
         }
       />
 

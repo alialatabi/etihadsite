@@ -80,6 +80,8 @@ export const builder = {
     },
     printedText: 'الكتابة:',
     resultAlt: 'التصميم المقترح',
+    /** Under the AI result image: the customer preview is small and watermarked (phone gate); the print is full quality. */
+    previewNote: 'هذي معاينة بجودة قليلة وعليها علامة مائية. الطباعة تكون بالجودة الكاملة وبدون العلامة.',
     /** {n} = the number, {attempts} = its plural form (attempts below, via count()). */
     remaining: 'باقيلك {n} {attempts} اليوم',
     attempts: { zero: 'محاولات', one: 'محاولة', two: 'محاولتين', few: 'محاولات', many: 'محاولة', other: 'محاولة' },
@@ -105,7 +107,20 @@ export const builder = {
       unavailable: 'التصميم بالموقع مو متوفر هسه.',
       /** A failure on the customer's side (connection, unreadable answer): the server may have counted the try. */
       network: 'صار خلل بالاتصال. جرّب مرة لخ.',
+      /** A protected AI design whose stored file is gone (the 7-day rule) or cannot be used: never re-uploaded from the browser. */
+      design_expired: 'هذا التصميم انحذف لأن مضى عليه وقت. سوّي تصميم جديد.',
     },
+  },
+  /** The phone gate: a dialog that cannot be closed, shown after the customer's first AI design until a phone is entered. */
+  phoneGate: {
+    title: 'تصميمك جاهز! اكتب رقمك حتى نكمل',
+    body: 'اكتب رقم موبايلك حتى نحفظ التصميم باسمك ونتواصل وياك إذا احتجت مساعدة.',
+    label: 'رقم الموبايل',
+    placeholder: '770 123 4567',
+    button: 'استكمال التصميم',
+    invalid: 'اكتب رقم موبايل عراقي صحيح يبدأ بـ 07',
+    note: 'رقمك يبقى عدنا وما ننطيه لأحد.',
+    sending: 'لحظة…',
   },
   upload: {
     title: 'ارفع تصميمك',

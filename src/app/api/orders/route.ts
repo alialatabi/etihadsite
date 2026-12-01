@@ -39,6 +39,7 @@ import type {
   ShopSettings,
   StickerSpec,
   StorageAdapter,
+  StoredFileMeta,
 } from "@/lib/types";
 import { PRINT_DPI } from "@/lib/print-dpi";
 import { umToMm } from "@/lib/units";
@@ -64,6 +65,40 @@ const STATUS: Record<OrderError, number> = {
   captcha_failed: 403,
   server_error: 500,
 };
+
+/**
+ * Phone gate (spec 2026-12-01 section 6): a protected AI design (a customer's, whose browser holds only a watermarked
+ * preview) is printed only from its own stored file or one made from it on the server. Not an OrderError (the shared
+ * type and copy are the contract's), so its answer is built here: 409 and the AI error text.
+ */
+const DESIGN_EXPIRED = "design_expired";
+const designExpired = (): Failure => ({
+  ok: false,
+  error: DESIGN_EXPIRED as OrderError,
+  message: builder.ai.errors.design_expired,
+});
+const statusOf = (error: OrderError): number => ((error as string) === DESIGN_EXPIRED ? 409 : STATUS[error]);
+
+/** An upload's stored meta, read without its bytes when the adapter can (a null from uploadInfo is not proof of absence). */
+async function uploadMeta(storage: StorageAdapter, uploadId: string): Promise<StoredFileMeta | null> {
+  const info = await storage.uploadInfo?.(uploadId);
+  if (info) return info.meta;
+  return (await storage.readUpload(uploadId))?.meta ?? null;
+}
+
+/**
+ * True when `req` names a PROTECTED AI generation (`aiUploadId`) but its main upload is neither that generation nor an
+ * upload made from it (meta.derivedFrom). Generations from before the deploy have no `protected` meta: never refused.
+ * Multi-design orders carry the same main upload and `aiUploadId`, so one check covers both paths.
+ */
+async function protectedDesignRefused(storage: StorageAdapter, req: OrderRequest): Promise<boolean> {
+  if (!req.aiUploadId) return false;
+  const ai = await uploadMeta(storage, req.aiUploadId);
+  if (ai?.protected !== true) return false;
+  if (req.uploadId === req.aiUploadId) return false;
+  const main = await uploadMeta(storage, req.uploadId);
+  return main?.derivedFrom !== req.aiUploadId;
+}
 
 /** Max JSON body for POST /api/orders (the real payload is a few KiB). */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -171,6 +206,8 @@ async function processOrder(
 
   const phone = normalisePhone(req.customer.phone);
   if (!phone) return fail("invalid_phone");
+
+  if (await protectedDesignRefused(storage, req)) return designExpired();
 
   if (req.designs) return processMultiOrder(request, req, req.designs, phone, settings);
 
@@ -514,7 +551,7 @@ const inflight = new Map<string, Promise<OrderResponse>>();
 export async function POST(request: Request): Promise<Response> {
   const send = (body: OrderResponse, headers?: HeadersInit, status?: number) =>
     Response.json(body, {
-      status: status ?? (body.ok ? 200 : STATUS[body.error]),
+      status: status ?? (body.ok ? 200 : statusOf(body.error)),
       headers,
     });
 

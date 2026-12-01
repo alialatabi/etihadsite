@@ -15,6 +15,7 @@ import type { AiDesignApi } from '../ai/useAiDesign';
 import { needsCropNotice, pdfPrefillUm } from '../logic';
 import { safeFormatCm } from '../safe';
 import type { DesignRow } from '../multi-logic';
+import { ProtectedFrame } from '../protect';
 import type { BuilderApi } from '../useBuilder';
 
 /** The design step: the AI result when the site designs the sticker, else the upload (unchanged). */
@@ -170,10 +171,13 @@ function UploadDesign({ b }: { b: BuilderApi }) {
       {design && !b.multi && (
         <div className="paper-card p-4">
           <div className="flex items-center gap-4">
-            <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]">
+            <ProtectedFrame
+              enabled={b.aiProtected === true}
+              className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
-              <img src={design.previewUrl} alt="" className="max-h-full max-w-full object-contain" />
-            </div>
+              <img src={design.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
+            </ProtectedFrame>
             <div className="min-w-0 flex-1 space-y-2">
               <p className="flex items-center gap-2 text-sm font-medium">
                 <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -290,16 +294,19 @@ function DesignCard({ b, r, limitMb, onReplace }: { b: BuilderApi; r: DesignRow;
   return (
     <li className="paper-card p-4">
       <div className="flex items-center gap-4">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]">
+        <ProtectedFrame
+          enabled={b.aiProtected === true}
+          className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
+        >
           {d ? (
             // eslint-disable-next-line @next/next/no-img-element -- blob: URL preview
-            <img src={d.previewUrl} alt="" className="max-h-full max-w-full object-contain" />
+            <img src={d.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
           ) : r.decoding ? (
             <LoaderCircle className="size-7 animate-spin text-brand" aria-hidden />
           ) : (
             <TriangleAlert className="size-7 text-brand-ink" aria-hidden />
           )}
-        </div>
+        </ProtectedFrame>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-heading text-base font-bold text-ink">{fillLtr(builder.multi.designN, { n })}</h3>

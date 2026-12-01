@@ -6,7 +6,7 @@ import { generateBlock, type GenerateBlock } from '../logic';
 import { uploadWithProgress } from '../orderApi';
 import type { BuilderApi } from '../useBuilder';
 import type { Shape } from '@/lib/types';
-import { addRefs, aiBusy, isAiOffError, pngFileFromBase64, maxWidthAtSize, printableLines, textWarning as textWarningFor, typedLine, uploadErrorCode, type AiErrorCode, type AiPhase } from './ai-logic';
+import { addRefs, aiBusy, isAiOffError, generatedPicture, maxWidthAtSize, printableLines, textWarning as textWarningFor, typedLine, uploadErrorCode, type AiErrorCode, type AiPhase } from './ai-logic';
 import { expectedExtendSteps } from '@/lib/ai/outpaint-plan';
 import { DEFAULT_AI_ENDPOINTS, capInstructions, instructionsFields, isInstructionsEdited, postBrief, postGenerate, type AiEndpoints } from './api';
 
@@ -19,7 +19,10 @@ export type { AiPhase };
 export type AiHost = Pick<
   BuilderApi,
   'shape' | 'spec' | 'corners' | 'idea' | 'sizeOk' | 'settings' | 'setIdea' | 'startAi' | 'showDesignStep' | 'acceptAi' | 'goTo'
->;
+> & {
+  /** The phone this device gave at the phone gate (964…), sent with a generate request. The staff page has none. */
+  leadPhone?: () => string | undefined;
+};
 
 export interface AiRef {
   key: number;
@@ -38,6 +41,15 @@ export interface AiResultData {
   madeFor: { shape: Shape; widthUm: number; heightUm: number };
   /** The lines this image was asked to print. */
   lines: string[];
+  /**
+   * A customer's result: `file` is a low-resolution watermarked preview, never the print file (that stays on the server
+   * under `uploadId`). `pxWidth` / `pxHeight` above are still the true print-file pixels.
+   */
+  protected?: true;
+  /** Print-file pixels per preview pixel (protected results only): the decoded preview is scaled by it. */
+  pxScale?: number;
+  /** The print file's exact alpha-trimmed box (custom shape, protected results only): the size of the design. */
+  printTrim?: { width: number; height: number };
 }
 
 function revoke(url: string | undefined): void {
@@ -228,6 +240,8 @@ export function useAiDesign(host: AiHost, ready = true, endpoints: AiEndpoints =
       setPhase('error');
       return;
     }
+    // The phone from the gate (customer builder only). The server ignores an invalid one and never needs it to answer.
+    const phone = host.leadPhone?.();
     const res = await postGenerate(
       {
         shape,
@@ -240,6 +254,7 @@ export function useAiDesign(host: AiHost, ready = true, endpoints: AiEndpoints =
         lines: sent,
         refUploadIds: refIds,
         ...instr,
+        ...(phone ? { phone } : {}),
       },
       endpoints.generate,
     );
@@ -252,8 +267,13 @@ export function useAiDesign(host: AiHost, ready = true, endpoints: AiEndpoints =
       return;
     }
     let file: File;
+    let pxScale: number | undefined;
+    let printTrim: { width: number; height: number } | undefined;
     try {
-      file = pngFileFromBase64(res.png);
+      const picture = generatedPicture(res);
+      file = picture.file;
+      pxScale = picture.pxScale;
+      printTrim = picture.printTrim;
     } catch {
       fail('network'); // an unreadable answer on this side: the server counted the try
       setPhase('error');
@@ -267,6 +287,7 @@ export function useAiDesign(host: AiHost, ready = true, endpoints: AiEndpoints =
       pxHeight: res.pxHeight,
       lines: sent,
       madeFor,
+      ...(pxScale !== undefined ? { protected: true as const, pxScale, ...(printTrim ? { printTrim } : {}) } : {}),
     });
     setRemainingToday(res.remainingToday);
     setPhase('result');
@@ -279,7 +300,13 @@ export function useAiDesign(host: AiHost, ready = true, endpoints: AiEndpoints =
     if (!result || busy.current) return;
     if (host.shape !== result.madeFor.shape) return; // the button is disabled then
     busy.current = true;
-    const ok = await host.acceptAi(result.file, result.uploadId, result.madeFor, result.lines);
+    const ok = result.protected
+      ? await host.acceptAi(result.file, result.uploadId, result.madeFor, result.lines, {
+          protected: true,
+          pxScale: result.pxScale ?? 1,
+          ...(result.printTrim ? { printTrim: result.printTrim } : {}),
+        })
+      : await host.acceptAi(result.file, result.uploadId, result.madeFor, result.lines);
     busy.current = false;
     if (!ok) {
       // The generated PNG did not decode in this browser (should not happen): say so; another try is offered.

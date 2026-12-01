@@ -96,6 +96,23 @@ describe('submitMultiFlow', () => {
     expect(ctx.extraUploads).toEqual([{ uploadId: 'u2' }, { uploadId: 'u3' }]);
   });
 
+  it('a protected design 1 is never uploaded from the browser: no seed means design_expired, and a missing upload too', async () => {
+    const d = deps();
+    const none = await submitMultiFlow(multiInput({ protectedAi: true }), ctxOf(), d);
+    expect(none).toEqual({ kind: 'error', code: 'design_expired', message: builder.ai.errors.design_expired });
+    expect(d.upload).not.toHaveBeenCalled();
+    expect(d.postOrder).not.toHaveBeenCalled();
+
+    // Seeded with the AI upload; the server no longer has it: the preview is not sent in its place.
+    const missing = deps({
+      postOrder: vi.fn(async () => ({ ok: false, error: 'upload_missing', message: 'x', designIndex: 0 }) as OrderResponse),
+    });
+    const r = await submitMultiFlow(multiInput({ protectedAi: true }), ctxOf({ uploadId: 'ai1', seeded: true }), missing);
+    expect(r).toEqual({ kind: 'error', code: 'design_expired', message: builder.ai.errors.design_expired });
+    expect(missing.upload).toHaveBeenCalledTimes(2); // only the two extras went up, never design 1
+    expect((missing.upload as ReturnType<typeof counterUpload>).mock.calls.map((c) => (c[0] as File).name)).toEqual(['two.png', 'three.png']);
+  });
+
   it('without extras it is the single flow (no designs key)', async () => {
     const d = deps();
     const r = await submitMultiFlow(multiInput({ extras: undefined }), ctxOf(), d);

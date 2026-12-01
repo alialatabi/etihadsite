@@ -115,6 +115,8 @@ const bStub = (over: Props = {}) => ({
   aiLines: null,
   aiFileId: null,
   fileId: null,
+  hasLead: true,
+  aiProtected: false,
   idea: 'ستيكر قطة',
   design: null,
   designError: null,

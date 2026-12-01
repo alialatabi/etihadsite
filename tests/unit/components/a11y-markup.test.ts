@@ -119,7 +119,7 @@ describe('copy', () => {
 });
 
 describe('DesignStep AI result', () => {
-  const aiB = { ...baseB, mode: 'ai', shape: 'circle' };
+  const aiB = { ...baseB, mode: 'ai', shape: 'circle', hasLead: true };
   const result = { previewUrl: 'blob:x', lines: [], madeFor: { shape: 'circle' } };
   const ai = { phase: 'result', result, remainingToday: 3, error: null, off: false };
 

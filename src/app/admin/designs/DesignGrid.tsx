@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Download, FileText, MessageCircle, UserRound } from 'lucide-react';
+import { Download, FileText, MessageCircle, Phone, UserRound } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { Pill, btn } from '@/components/admin/kit';
@@ -107,6 +107,13 @@ export function DesignGrid({
                   <Ltr className="text-[14px] text-ink-muted">{formatPhoneLocal(order.phone)}</Ltr>
                 </p>
               ) : null}
+              {!order && !g.orderId && g.phone ? (
+                // A design made with a phone from the phone gate and not ordered (yet): who made it.
+                <p className="break-words text-[15px] leading-normal text-ink">
+                  <span className="text-[14px] text-ink-muted">{d.card.phone}: </span>
+                  <Ltr className="font-bold">{formatPhoneLocal(g.phone)}</Ltr>
+                </p>
+              ) : null}
               <p className="line-clamp-3 break-words text-[15px] leading-normal text-ink">
                 <span className="text-[14px] text-ink-muted">{d.idea}: </span>
                 {g.idea}
@@ -143,6 +150,23 @@ export function DesignGrid({
               ) : (
                 <SheetDownloadButton href={`/api/admin/designs/${g.uploadId}/sheet`} />
               )}
+              {g.phone && !g.orderId ? (
+                <>
+                  <a
+                    href={whatsappUrl(g.phone, d.card.leadWhatsappText)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(btn.whatsapp, CARD_BTN)}
+                  >
+                    <MessageCircle aria-hidden className="size-4 shrink-0" />
+                    {d.card.whatsapp}
+                  </a>
+                  <Link href={`/admin/designs?phone=${g.phone}`} className={cn(btn.outline, CARD_BTN)}>
+                    <Phone aria-hidden className="size-4 shrink-0" />
+                    {d.card.phoneDesigns}
+                  </Link>
+                </>
+              ) : null}
               {g.orderId ? null : <DeleteDesignButton uploadId={g.uploadId} />}
             </div>
           </li>

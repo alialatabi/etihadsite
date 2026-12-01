@@ -25,6 +25,8 @@ import type {
   AiGenerationFilter,
   AiGenerationRecord,
   AiKind,
+  AiLeadIp,
+  AiLeadRecord,
   AiReserveResult,
   AiUsageRow,
   AnalyticsEvent,
@@ -37,7 +39,15 @@ import type {
   UploadInfoProbe,
 } from '@/lib/types';
 import { ID_RE, designPathsOf, metaPathForDesign, pdfPath, uploadMetaPath, uploadPath } from './paths';
-import { generationFilterQuery, resolveGenerationFilter } from './generation-filter';
+import {
+  LEAD_PHONE_RE,
+  filterUsesPhone,
+  generationFilterQuery,
+  phoneDigitsOf,
+  resolveGenerationFilter,
+  withoutPhone,
+  type ResolvedGenerationFilter,
+} from './generation-filter';
 import { purgeBounds } from './purge-rules';
 import { parseStoredSettings } from './settings-schema';
 import { STAFF_PHONE_RE, StaffStorageError } from './staff-errors';
@@ -158,6 +168,17 @@ async function isUnknownColumn(res: Response): Promise<boolean> {
   }
 }
 
+/** Which optional ai_generations column an unknown-column answer names ("Could not find the 'phone' column…"), or null. */
+async function namedUnknownColumn(res: Response): Promise<string | null> {
+  try {
+    const body = (await res.clone().json()) as { message?: unknown };
+    const m = /['"](instructions|staff_id|phone)['"]/.exec(String(body.message ?? ''));
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 /** AiGenerationRecord → public.ai_generations row. The v2 columns are written only when set (never a null for a customer). */
 function generationToRow(g: AiGenerationRecord) {
   return {
@@ -179,6 +200,8 @@ function generationToRow(g: AiGenerationRecord) {
     // A null or absent value adds no key (the column defaults to null): a customer row never trips the pre-migration retry.
     ...(g.instructions != null ? { instructions: g.instructions } : {}),
     ...(g.staffId != null ? { staff_id: g.staffId } : {}),
+    // Present once migration 20261201000000 is applied; a customer who gave no phone adds no key.
+    ...(g.phone != null ? { phone: g.phone } : {}),
   };
 }
 
@@ -204,8 +227,36 @@ function rowToGeneration(r: Record<string, unknown>): AiGenerationRecord {
   // Present once migration 20261126000000 is applied and the row has a value; null columns add no key.
   if (typeof r.instructions === 'string') out.instructions = r.instructions;
   if (typeof r.staff_id === 'string') out.staffId = r.staff_id;
+  if (typeof r.phone === 'string') out.phone = r.phone;
   return out;
 }
+
+/** public.ai_leads row (with its embedded ai_lead_ips rows, newest first) → AiLeadRecord. */
+function rowToLead(r: Record<string, unknown>): AiLeadRecord {
+  const ips: AiLeadIp[] = (Array.isArray(r.ai_lead_ips) ? (r.ai_lead_ips as Record<string, unknown>[]) : [])
+    .map((i) => ({
+      ipKey: String(i.ip_key),
+      ip: String(i.ip ?? ''),
+      firstAt: String(i.first_at),
+      lastAt: String(i.last_at),
+      count: Number(i.count),
+    }))
+    .sort((a, b) => (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : a.ipKey < b.ipKey ? -1 : 1));
+  return {
+    phone: String(r.phone),
+    firstAt: String(r.first_at),
+    lastAt: String(r.last_at),
+    designs: Number(r.designs ?? 0),
+    blocked: r.blocked === true,
+    blockedAt: typeof r.blocked_at === 'string' ? r.blocked_at : null,
+    ips,
+  };
+}
+
+/** Most leads one aiListLeads call returns, whatever the caller asks. */
+const LEADS_MAX = 500;
+/** The ai_generations columns added by later migrations (staff, then phone): an unknown one is retried without. */
+const OPTIONAL_GENERATION_COLUMNS = ['instructions', 'staff_id', 'phone'] as const;
 
 /** StaffAccountRecord → public.staff_accounts row. */
 function staffToRow(rec: StaffAccountRecord) {
@@ -623,23 +674,37 @@ export class SupabaseStorage implements StorageAdapter {
   }
 
   /**
-   * When the row carries instructions / staff_id and the columns do not exist yet (migration not applied), the insert
-   * is retried ONCE without them, so the customer flow keeps working. The warning is logged once; the retry itself is not sticky.
+   * When the row carries instructions / staff_id / phone and a column does not exist yet (migration not applied), the
+   * insert is retried without it, so the customer flow keeps working: when the answer names the missing column only
+   * that one is dropped (so a missing phone column never loses the instructions), otherwise all three are. At most 3
+   * retries. The warning is logged once; the retry itself is not sticky. A failure never echoes the response body
+   * when the row carries a phone (a check violation quotes the failing row).
    */
   async aiRecordGeneration(rec: AiGenerationRecord): Promise<void> {
-    const row = generationToRow(rec);
-    const res = await this.req('/rest/v1/ai_generations', { method: 'POST', anyStatus: true, ...this.json(row, 'return=minimal') });
-    if (res.ok) return;
-    if (('instructions' in row || 'staff_id' in row) && (await isUnknownColumn(res))) {
+    let row: Record<string, unknown> = generationToRow(rec);
+    let res = await this.req('/rest/v1/ai_generations', { method: 'POST', anyStatus: true, ...this.json(row, 'return=minimal') });
+    for (
+      let attempt = 0;
+      attempt < 3 && !res.ok && OPTIONAL_GENERATION_COLUMNS.some((k) => k in row) && (await isUnknownColumn(res));
+      attempt++
+    ) {
       if (!this.warnedNoGenerationV2) {
         this.warnedNoGenerationV2 = true;
-        console.warn('[supabase] ai_generations lacks instructions/staff_id: apply migration 20261126000000_staff_designer.sql');
+        console.warn(
+          '[supabase] ai_generations lacks instructions/staff_id/phone: apply migrations 20261126000000_staff_designer.sql and 20261201000000_phone_gate.sql',
+        );
       }
+      const named = await namedUnknownColumn(res);
       const old: Record<string, unknown> = { ...row };
-      delete old.instructions;
-      delete old.staff_id;
-      await this.req('/rest/v1/ai_generations', { method: 'POST', ...this.json(old, 'return=minimal') });
-      return;
+      if (named && named in old) delete old[named];
+      else for (const k of OPTIONAL_GENERATION_COLUMNS) delete old[k];
+      row = old;
+      res = await this.req('/rest/v1/ai_generations', { method: 'POST', anyStatus: true, ...this.json(row, 'return=minimal') });
+    }
+    if (res.ok) return;
+    if ('phone' in row) {
+      const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
+      throw new Error(`[supabase] POST /rest/v1/ai_generations -> ${res.status} ${typeof code === 'string' ? code : ''}`.trim());
     }
     const text = await res.text().catch(() => '');
     throw new Error(`[supabase] POST /rest/v1/ai_generations -> ${res.status} ${text.slice(0, 200)}`);
@@ -661,21 +726,21 @@ export class SupabaseStorage implements StorageAdapter {
     const resolved = resolveGenerationFilter(q); // reads only the filter keys
     // An invalid filter value, or a search that can match nothing, is an empty page with no request at all.
     if (!resolved) return { rows: [], total: 0 };
-    const filter = generationFilterQuery(resolved);
     if (!(limit >= 1)) {
       // An empty page, but still with the exact total (PostgREST `limit=0` answers `[]` with Content-Range */total).
-      const res = await this.req(`/rest/v1/ai_generations?select=id&limit=0${filter}`, {
+      const res = await this.listGenerationsReq(resolved, (f) => `/rest/v1/ai_generations?select=id&limit=0${f}`, {
         headers: { Prefer: 'count=exact' },
         timeoutMs: OBJECT_TIMEOUT_MS,
       });
-      return { rows: [], total: totalFromContentRange(res) };
+      return { rows: [], total: res ? totalFromContentRange(res) : 0 };
     }
     const to = from + limit - 1;
-    const res = await this.req(`/rest/v1/ai_generations?select=*&order=created_at.desc,id.desc${filter}`, {
+    const res = await this.listGenerationsReq(resolved, (f) => `/rest/v1/ai_generations?select=*&order=created_at.desc,id.desc${f}`, {
       headers: { Range: `${from}-${to}`, 'Range-Unit': 'items', Prefer: 'count=exact' },
       allowStatus: 416,
       timeoutMs: OBJECT_TIMEOUT_MS,
     });
+    if (!res) return { rows: [], total: 0 };
     const total = totalFromContentRange(res);
     if (res.status === 416) {
       await res.body?.cancel(); // body not read: release the connection
@@ -683,6 +748,29 @@ export class SupabaseStorage implements StorageAdapter {
     }
     const rows = (await res.json()) as Record<string, unknown>[];
     return { rows: rows.map(rowToGeneration), total };
+  }
+
+  /**
+   * One ai_generations list request. Fail open for a database without the `phone` column (migration 20261201000000 not
+   * applied yet): when the filter touches phone and PostgREST answers an unknown-column 400, ask again once without the
+   * phone clauses (`withoutPhone`; null = nothing can match, so no rows: returns null). Any other failure throws as `req` does.
+   */
+  private async listGenerationsReq(
+    resolved: ResolvedGenerationFilter,
+    path: (filter: string) => string,
+    init: RequestInit & { allowStatus?: number; timeoutMs?: number },
+  ): Promise<Response | null> {
+    const first = path(generationFilterQuery(resolved));
+    const res = await this.req(first, { ...init, anyStatus: true });
+    if (res.ok || res.status === init.allowStatus) return res;
+    if (filterUsesPhone(resolved) && (await isUnknownColumn(res))) {
+      await res.body?.cancel();
+      const fallback = withoutPhone(resolved);
+      if (!fallback) return null;
+      return this.req(path(generationFilterQuery(fallback)), init);
+    }
+    const text = await res.text().catch(() => '');
+    throw new Error(`[supabase] GET ${first.split('?')[0]} -> ${res.status} ${text.slice(0, 200)}`);
   }
 
   /** An invalid id is null without a request. Throws on an outage (never null for an error). */
@@ -761,6 +849,98 @@ export class SupabaseStorage implements StorageAdapter {
   async aiListBlocks(): Promise<AiBlock[]> {
     const rows = await this.selectAllPaged('/rest/v1/ai_blocks?select=ip_key,ip,created_at&order=created_at.desc');
     return rows.map((r) => ({ ipKey: String(r.ip_key), ip: String(r.ip ?? ''), createdAt: String(r.created_at) }));
+  }
+
+  /* ───────────── Phone gate: leads (migration 20261201000000) ───────────── */
+
+  /**
+   * One request on the phone-gate tables or the ai_generations.phone column. Throws on any non-2xx answer (a missing
+   * table / column / function included: callers catch it and fail open), and the error text NEVER carries the
+   * response body or the URL: both can echo a phone number. `what` is a fixed label.
+   */
+  private async leadReq(what: string, path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
+    const res = await this.req(path, { ...init, anyStatus: true });
+    if (res.ok) return res;
+    let code = '';
+    try {
+      const c = ((await res.clone().json()) as { code?: unknown } | null)?.code;
+      if (typeof c === 'string' && /^[A-Za-z0-9]{1,12}$/.test(c)) code = c;
+    } catch {
+      code = '';
+    }
+    throw new Error(`[supabase] ${what} -> ${res.status} ${code}`.trim());
+  }
+
+  /** Upserts the lead and its IP row atomically (rpc ai_touch_lead). Throws on an invalid phone or any failure. */
+  async aiTouchLead(phone: string, ip: string, ipKey: string, design: boolean): Promise<void> {
+    if (typeof phone !== 'string' || !LEAD_PHONE_RE.test(phone)) throw new Error('[supabase] ai_touch_lead: invalid phone');
+    await this.leadReq('rpc ai_touch_lead', '/rest/v1/rpc/ai_touch_lead', {
+      method: 'POST',
+      ...this.json({ p_phone: phone, p_ip: ip, p_ip_key: ipKey, p_design: design === true }),
+    });
+  }
+
+  /** Links the design to its phone. No matching row = no-op; an invalid id or phone never reaches the network. */
+  async aiSetGenerationPhone(uploadId: string, phone: string): Promise<void> {
+    if (!ID_RE.test(uploadId) || typeof phone !== 'string' || !LEAD_PHONE_RE.test(phone)) return;
+    await this.leadReq('ai_generations.phone', `/rest/v1/ai_generations?upload_id=eq.${encodeURIComponent(uploadId)}`, {
+      method: 'PATCH',
+      ...this.json({ phone }, 'return=minimal'),
+    });
+  }
+
+  /**
+   * The most recently active leads (at most min(limit, 500)), each with its IPs. `search` is a phone search (digits,
+   * see phoneDigitsOf); a search that is not one matches nothing.
+   */
+  async aiListLeads(opts: { limit: number; search?: string }): Promise<AiLeadRecord[]> {
+    const limit = Math.min(Math.floor(opts.limit), LEADS_MAX);
+    if (!(limit >= 1)) return [];
+    let filter = '';
+    if (opts.search !== undefined && opts.search.trim() !== '') {
+      const digits = phoneDigitsOf(opts.search, 3);
+      if (digits === '') return [];
+      filter = `&phone=like.${encodeURIComponent(`*${digits}*`)}`;
+    }
+    const res = await this.leadReq(
+      'ai_leads list',
+      `/rest/v1/ai_leads?select=*,ai_lead_ips(*)${filter}&order=last_at.desc,phone.asc&limit=${limit}`,
+      { timeoutMs: OBJECT_TIMEOUT_MS },
+    );
+    const rows = (await res.json().catch(() => null)) as Record<string, unknown>[] | null;
+    if (!Array.isArray(rows)) throw new Error('[supabase] ai_leads list: unexpected answer');
+    return rows.map(rowToLead);
+  }
+
+  /** An invalid phone is null without a request. Throws on an outage (never null for an error). */
+  async aiGetLead(phone: string): Promise<AiLeadRecord | null> {
+    if (typeof phone !== 'string' || !LEAD_PHONE_RE.test(phone)) return null;
+    const res = await this.leadReq('ai_leads get', `/rest/v1/ai_leads?select=*,ai_lead_ips(*)&phone=eq.${encodeURIComponent(phone)}&limit=1`);
+    const rows = (await res.json().catch(() => null)) as Record<string, unknown>[] | null;
+    if (!Array.isArray(rows)) throw new Error('[supabase] ai_leads get: unexpected answer');
+    return rows[0] ? rowToLead(rows[0]) : null;
+  }
+
+  /** Blocks or unblocks a phone, creating the lead row when there is none (a phone can be blocked before it designs). */
+  async aiSetLeadBlocked(phone: string, blocked: boolean): Promise<void> {
+    if (typeof phone !== 'string' || !LEAD_PHONE_RE.test(phone)) throw new Error('[supabase] ai_leads block: invalid phone');
+    // merge-duplicates updates only the columns of the body, so an existing lead keeps its counters.
+    await this.leadReq('ai_leads block', '/rest/v1/ai_leads?on_conflict=phone', {
+      method: 'POST',
+      ...this.json(
+        { phone, blocked: blocked === true, blocked_at: blocked === true ? new Date().toISOString() : null },
+        'resolution=merge-duplicates,return=minimal',
+      ),
+    });
+  }
+
+  /** An invalid phone is false without a request. Throws when the table is missing (callers fail open: not blocked). */
+  async aiIsPhoneBlocked(phone: string): Promise<boolean> {
+    if (typeof phone !== 'string' || !LEAD_PHONE_RE.test(phone)) return false;
+    const res = await this.leadReq('ai_leads blocked', `/rest/v1/ai_leads?select=blocked&phone=eq.${encodeURIComponent(phone)}&limit=1`);
+    const rows = (await res.json().catch(() => null)) as { blocked?: unknown }[] | null;
+    if (!Array.isArray(rows)) throw new Error('[supabase] ai_leads blocked: unexpected answer');
+    return rows[0]?.blocked === true;
   }
 
   /** Deletes usage counters of days before `day` (YYYY-MM-DD). Returns `ai_usage:<n>` (empty when none). */

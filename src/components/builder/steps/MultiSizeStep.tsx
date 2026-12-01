@@ -7,6 +7,7 @@ import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { safeFormatCm, safeParseCm } from '../safe';
 import type { DesignRow } from '../multi-logic';
+import { ProtectedFrame } from '../protect';
 import type { BuilderApi } from '../useBuilder';
 import { SizeInputs, sizeIdsFor } from './SizeFields';
 
@@ -76,10 +77,13 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
     <li className="paper-card space-y-3 p-4">
       <div className="flex items-center gap-3">
         {r.design ? (
-          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]">
+          <ProtectedFrame
+            enabled={b.aiProtected === true}
+            className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]"
+          >
             {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
-            <img src={r.design.previewUrl} alt="" className="max-h-full max-w-full object-contain" />
-          </div>
+            <img src={r.design.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
+          </ProtectedFrame>
         ) : null}
         <div className="min-w-0 flex-1">
           <h3 id={`size-title-${n}`} className="font-heading text-base font-bold text-ink">{fillLtr(builder.multi.designN, { n })}</h3>

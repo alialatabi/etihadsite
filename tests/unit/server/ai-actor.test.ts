@@ -142,6 +142,27 @@ describe("staffActor", () => {
     expect(gens[0]).toMatchObject({ staffId: "st1", ipKey: "staff:st1" });
   });
 
+  it("a staff answer is byte-identical to before the phone gate: the stored png, no preview, no protected, no phone", async () => {
+    const png = await opaquePng();
+    stubOpenAi(() => imageResponse(png));
+    const storage = getStorage();
+    const isBlocked = vi.fn(async () => true);
+    const touch = vi.fn(async () => undefined);
+    Object.assign(storage, { aiIsPhoneBlocked: isBlocked, aiTouchLead: touch });
+    // A staff body that carries a phone: ignored (never checked, stored or touched).
+    const out = await runGenerate(req("10.9.0.7"), { ...genBody(), phone: "0770 123 4567" }, Date.now, undefined, staffActor("st1"));
+    expect(out.body.ok).toBe(true);
+    if (!out.body.ok) return;
+    expect(Object.keys(out.body)).toEqual(["ok", "uploadId", "png", "pxWidth", "pxHeight", "remainingToday"]);
+    const stored = await storage.readUpload(out.body.uploadId);
+    expect(out.body.png).toBe(Buffer.from(stored!.bytes).toString("base64"));
+    expect(Object.keys(stored!.meta).sort()).toEqual(["bytes", "createdAt", "mime", "originalName"]);
+    const { rows } = await storage.aiListGenerations!({ limit: 5, offset: 0 });
+    expect("phone" in rows[0]).toBe(false);
+    expect(isBlocked).not.toHaveBeenCalled();
+    expect(touch).not.toHaveBeenCalled();
+  });
+
   it("a staff brief reserves 'staff_brief' with 300 per account", async () => {
     stubOpenAi(() => briefResponse({ printed_text: ["أهلاً"], visual_description: VD, spelling_fixes: [] }));
     const reserve = vi.spyOn(getStorage(), "aiReserve");

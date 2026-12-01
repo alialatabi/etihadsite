@@ -168,6 +168,8 @@ Live at https://softy-print.vercel.app (Vercel project `etihad-print`, region `b
 
 **Before deploying the staff designer (AI designer v2, `/team`):** apply `supabase/migrations/20261126000000_staff_designer.sql` on the production Supabase project FIRST. It adds the `staff_accounts` table, widens the `ai_usage` kind check to the staff kinds and adds `instructions` and `staff_id` to `ai_generations`. Customers keep working without it (a generation insert that fails on the new columns is retried without them), but `/team/login` and `/admin/staff` then say the feature is not ready. No new environment variable is needed (the session uses `SESSION_SECRET`). After the deploy open `/admin/staff`, add the staff accounts and give them the `/team/login` link.
 
+**Before deploying the phone gate + protected previews (2026-12-01):** apply `supabase/migrations/20261201000000_phone_gate.sql` on the production Supabase project FIRST. It adds `ai_generations.phone`, the `ai_leads` / `ai_lead_ips` tables and the `ai_touch_lead` RPC. Customers keep working without it, but no phone is saved and `/admin/designs/phones` shows the not-ready notice. After the deploy make one AI design on the live site, enter a phone at the gate, and check that the number appears on `/admin/designs/phones` with your IP and on the design's card in `/admin/designs`.
+
 Still open: Vercel **Pro** (Hobby forbids commercial use), `ORDER_TRANSPORT=telegram`, a Turnstile client widget (until one exists keep `TURNSTILE_SECRET_KEY` unset, see the table above), and a cross-instance rate limiter (the in-memory one is per serverless instance; a Vercel Firewall rate-limit rule on `/api/upload/direct` and `/api/orders` covers it).
 
 ### Copy

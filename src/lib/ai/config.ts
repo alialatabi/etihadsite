@@ -62,3 +62,10 @@ export const STAFF_BRIEF_DAILY_LIMIT = 300;
 export const STAFF_SITE_CAP = 5000;
 /** The Arabic → English instructions translation call may run this long. */
 export const AI_TRANSLATE_TIMEOUT_MS = 15_000;
+/**
+ * Phone gate: the customer preview (src/lib/ai/preview.ts) is scaled so that its area is at most this many pixels
+ * (512 x 512), by area so a very long sticker stays readable. Never upscaled.
+ */
+export const AI_PREVIEW_MAX_PIXELS = 262_144;
+/** The longest side (px) of a customer preview. */
+export const AI_PREVIEW_MAX_LONG = 1600;

@@ -1,6 +1,6 @@
 import { order } from '@/content/ar';
 import { fetchWithDeadline } from '@/lib/fetch-deadline';
-import type { DirectUploadStart, OrderRequest, OrderResponse, UploadResponse } from '@/lib/types';
+import type { DirectUploadStart, OrderRequest, OrderResponse, Shape, UploadResponse } from '@/lib/types';
 
 /** How long a JSON POST may wait for the server's answer (headers); the routes' own cap is 60 s. */
 export const POST_DEADLINE_MS = 75_000;
@@ -140,6 +140,34 @@ function xhrSend(
     arm(UPLOAD_STALL_MS);
     xhr.send(body);
   });
+}
+
+/** The answer of POST /api/design/stretch: the new upload (the protected design stretched on the server), or why not. */
+export type StretchIdResult = { ok: true; uploadId: string } | { ok: false; error: 'upload_missing' | 'rate_limited' | 'failed' };
+
+/**
+ * A PROTECTED design (the browser holds only a watermarked preview) is stretched to the ordered size on the server,
+ * from the stored print file; the answer is the id of the new upload, which is ordered instead of any file. A 404 means
+ * the stored design is gone (`upload_missing`). Rejects on network failure like the other order calls (the flow then
+ * degrades to the WhatsApp fallback).
+ */
+export async function postProtectedStretch(body: { uploadId: string; widthUm: number; heightUm: number; shape?: Shape }): Promise<StretchIdResult> {
+  const r = await fetchWithDeadline(
+    '/api/design/stretch',
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    POST_DEADLINE_MS,
+  );
+  let json: unknown;
+  try {
+    json = await r.json();
+  } catch {
+    return { ok: false, error: r.status === 404 ? 'upload_missing' : 'failed' };
+  }
+  const j = (json && typeof json === 'object' ? json : {}) as { ok?: unknown; uploadId?: unknown; error?: unknown };
+  if (j.ok === true && typeof j.uploadId === 'string' && j.uploadId) return { ok: true, uploadId: j.uploadId };
+  if (j.error === 'upload_missing' || r.status === 404) return { ok: false, error: 'upload_missing' };
+  if (j.error === 'rate_limited' || r.status === 429) return { ok: false, error: 'rate_limited' };
+  return { ok: false, error: 'failed' };
 }
 
 export async function postOrder(body: OrderRequest): Promise<OrderResponse> {

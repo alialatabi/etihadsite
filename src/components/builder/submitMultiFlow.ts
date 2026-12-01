@@ -69,6 +69,12 @@ export async function submitMultiFlow(input: SubmitInput, ctx: AttemptContext, d
       designs: items.map((it, i) => ({ uploadId: getId(i) as string, widthUm: it.widthUm, heightUm: it.heightUm })),
     });
 
+    // Design 1 is a customer's protected AI preview: its print file is the stored AI upload, never a browser file. Without
+    // that upload id (or when the server no longer has it) the customer makes a new design. Switched off today with the
+    // multi-design feature, but no path may ever send the preview as the print file.
+    const expired = (): FlowResult => ({ kind: 'error', code: 'design_expired', message: builder.ai.errors.design_expired });
+    if (input.protectedAi && !getId(0)) return expired();
+
     if (planned > 0) deps.onPhase('uploading');
     for (let i = 0; i < n; i++) {
       if (getId(i)) continue;
@@ -87,6 +93,7 @@ export async function submitMultiFlow(input: SubmitInput, ctx: AttemptContext, d
         // The server no longer has this design's upload (purged): send that file again, once.
         const i = res.designIndex ?? 0;
         if (i < 0 || i >= n || missingTried.has(i)) break;
+        if (i === 0 && input.protectedAi) return expired();
         missingTried.add(i);
         if (i === 0) ctx.seeded = false;
         setUpload(i, undefined, false);
@@ -118,6 +125,7 @@ export async function submitMultiFlow(input: SubmitInput, ctx: AttemptContext, d
 
     if (res.ok) return { kind: 'ok', response: res };
     if (res.error === 'server_error') return { kind: 'degraded', reason: 'order:server_error' };
+    if ((res.error as string) === 'design_expired') return expired();
     let message =
       res.error === 'invalid_quantity' ? builder.quantity.errors.invalid_quantity : (order.errors[res.error] ?? res.message ?? common.errors.generic);
     if (res.designIndex !== undefined && res.designIndex >= 0 && res.designIndex < n) {

@@ -10,8 +10,9 @@ import { count } from '@/lib/plural';
 import { uploadLimitMb } from '@/lib/upload-limit';
 import { cn } from '@/lib/utils';
 import { acceptedAiLines } from '../logic';
+import { ProtectedFrame } from '../protect';
 import type { BuilderApi } from '../useBuilder';
-import { aiErrorMessage, canRetryAi, isAiLimitError, maxWidthAtSize, resultAcceptedSpec, resultDpiStatus, resultShown, textWarning } from './ai-logic';
+import { aiErrorMessage, canRetryAi, isAiLimitError, maxWidthAtSize, phoneGateOpen, resultAcceptedSpec, resultDpiStatus, resultShown, textWarning } from './ai-logic';
 import { AiLimitNotice } from './AiLimitNotice';
 import { AiProgress } from './AiProgress';
 import { TextWarningNote } from './TextWarningNote';
@@ -19,14 +20,30 @@ import type { AiDesignApi } from './useAiDesign';
 
 const CHECKER = 'bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]';
 
-/** The design as it will be cut: on a checkerboard for a custom shape, clipped round for a circle. */
-function DesignImage({ src, custom, circle }: { src: string; custom: boolean; circle: boolean }) {
+/**
+ * The design as it will be cut: on a checkerboard for a custom shape, clipped round for a circle.
+ * `protect`: a customer AI preview (low resolution, watermarked): no menu, no drag, blurred while the window is not in front.
+ */
+function DesignImage({ src, custom, circle, protect = false }: { src: string; custom: boolean; circle: boolean; protect?: boolean }) {
   return (
-    <div className={cn('mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-[2px] bg-white p-3 shadow-paper', custom ? CHECKER : 'bg-white')}>
+    <ProtectedFrame
+      enabled={protect}
+      className={cn('mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-[2px] bg-white p-3 shadow-paper', custom ? CHECKER : 'bg-white')}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
-      <img src={src} alt={builder.ai.resultAlt} className={cn('max-h-full max-w-full object-contain', circle && 'aspect-square rounded-full object-cover')} />
-    </div>
+      <img
+        src={src}
+        alt={builder.ai.resultAlt}
+        draggable={protect ? false : undefined}
+        className={cn('max-h-full max-w-full object-contain', circle && 'aspect-square rounded-full object-cover')}
+      />
+    </ProtectedFrame>
   );
+}
+
+/** Under a protected result: the picture here is a small watermarked preview, the print is full quality. */
+function PreviewNote() {
+  return <p className="text-sm text-ink-muted">{builder.ai.previewNote}</p>;
 }
 
 function PrintedText({ lines }: { lines: string[] }) {
@@ -56,6 +73,12 @@ function Remaining({ n }: { n: number | null }) {
 export function AiResult({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
   const regionRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
+  // The phone gate (a modal dialog) owns focus while it is open: this region must not pull it away.
+  const gateOpen = phoneGateOpen({ resultShown: ai.result !== undefined && resultShown(ai.phase, true), hasLead: b.hasLead });
+  const gateOpenRef = useRef(gateOpen);
+  useEffect(() => {
+    gateOpenRef.current = gateOpen;
+  }, [gateOpen]);
 
   // «جرّب مرة ثانية» and «أكمل بهذا» unmount the focused button when the phase changes, which would
   // drop keyboard focus on <body>. Put it on this region then, but only when it really was lost (never
@@ -65,6 +88,7 @@ export function AiResult({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
       firstRender.current = false;
       return;
     }
+    if (gateOpenRef.current) return;
     const active = document.activeElement;
     if (active === null || active === document.body) regionRef.current?.focus({ preventScroll: true });
   }, [ai.phase]);
@@ -86,6 +110,8 @@ function ErrorBox({ children }: { children: React.ReactNode }) {
 }
 
 function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
+  // While the phone gate is open nothing can be accepted or retried (the dialog also blocks the page; this is the guard).
+  const gateOpen = phoneGateOpen({ resultShown: ai.result !== undefined && resultShown(ai.phase, true), hasLead: b.hasLead });
   const custom = b.shape === 'custom';
   const circle = b.shape === 'circle';
   // 'refused' can be an unusable custom result, so another try is offered next to «عدّل الفكرة».
@@ -130,7 +156,8 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
     return (
       <div className="space-y-4">
         {errorBox}
-        <DesignImage src={ai.result.previewUrl} custom={custom} circle={circle} />
+        <DesignImage src={ai.result.previewUrl} custom={custom} circle={circle} protect={ai.result.protected === true} />
+        {ai.result.protected === true && <PreviewNote />}
         <PrintedText lines={ai.result.lines} />
         <TextWarningNote warning={textWarn} />
         {dpi === 'warn' && (
@@ -148,14 +175,24 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
           <Button
             type="button"
             // The first page changed shape while the result waited: this image is not for it.
-            disabled={b.decoding || b.shape !== ai.result.madeFor.shape || dpi === 'block'}
-            onClick={() => void ai.accept()}
+            disabled={gateOpen || b.decoding || b.shape !== ai.result.madeFor.shape || dpi === 'block'}
+            onClick={() => {
+              if (!gateOpen) void ai.accept();
+            }}
             className={ctaCls('md')}
           >
             {b.decoding ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Check className="size-5" aria-hidden />}
             {builder.ai.accept}
           </Button>
-          <Button type="button" variant="outline" className={btnCls('outline')} disabled={!canRetry || b.decoding} onClick={() => void ai.retry()}>
+          <Button
+            type="button"
+            variant="outline"
+            className={btnCls('outline')}
+            disabled={gateOpen || !canRetry || b.decoding}
+            onClick={() => {
+              if (!gateOpen) void ai.retry();
+            }}
+          >
             <RefreshCw className="size-4" aria-hidden />
             {builder.ai.retry}
           </Button>
@@ -191,7 +228,8 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
       {b.designError && (
         <ErrorBox>{fillLtr(builder.upload.errors[b.designError], { mb: uploadLimitMb(b.settings.maxUploadBytes) })}</ErrorBox>
       )}
-      {b.design && <DesignImage src={b.design.previewUrl} custom={custom} circle={circle} />}
+      {b.design && <DesignImage src={b.design.previewUrl} custom={custom} circle={circle} protect={b.aiProtected} />}
+      {b.design && b.aiProtected && <PreviewNote />}
       {b.design && acceptedLines && <PrintedText lines={acceptedLines} />}
       {b.design && <TextWarningNote warning={textWarning(acceptedLines ?? [], b.shape, b.spec, b.maxWidthUm)} />}
       <div className="flex flex-wrap items-center gap-3">

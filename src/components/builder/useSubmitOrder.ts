@@ -46,7 +46,8 @@ export function useSubmitOrder(maxUploadBytes: number) {
         // The finished upload is remembered, so a retry after a reload sends the same upload id (the server replays only for it).
         // A multi-design order remembers ALL its uploads at once (`remember`), not just the one that finished last.
         upload: multi ? uploadWithProgress : rememberUpload(uploadWithProgress, ctx, fp.order),
-        remember: multi ? (c) => saveStoredAttempt(c.orderId, fp.order, Date.now(), undefined, c) : undefined,
+        // A protected, stretched design also remembers the server-made stretch upload (its id is not an upload of this browser).
+        remember: multi || input.protectedAi ? (c) => saveStoredAttempt(c.orderId, fp.order, Date.now(), undefined, c) : undefined,
         postOrder,
         rasterise: rasterisePdfPage,
         targetDpi: PRINT_DPI,

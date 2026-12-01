@@ -15,14 +15,41 @@ export const SEARCH_TEXT_MAX = 100;
 export const SEARCH_ORDER_IDS_MAX = 200;
 const SHAPES: readonly string[] = ["circle", "rect", "custom"];
 
+/** A normalised customer phone (Iraq: 964 + 10 digits), the form stored in ai_generations.phone and ai_leads.phone. */
+export const LEAD_PHONE_RE = /^964[0-9]{10}$/;
+
+/** Fewest digits of a free-text phone search that count in the designs gallery (a shorter run would match half the rows). */
+export const SEARCH_PHONE_MIN_DIGITS = 4;
+
+/**
+ * The digits of a phone search without the country prefix: "0770 123", "+964 770 123" and "٠٧٧٠١٢٣" all give
+ * "770123". Only text made of digits, spaces and `+ - ( )` counts as a phone search; fewer than `min` digits gives ''
+ * (no phone match). Pure, so the leads search of both adapters and the designs filter share it.
+ */
+export function phoneDigitsOf(q: unknown, min: number = SEARCH_PHONE_MIN_DIGITS): string {
+  const text = String(q ?? "");
+  if (!/^[\d\s+\-()٠-٩۰-۹]+$/.test(text)) return "";
+  let d = text
+    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, "");
+  if (d.startsWith("00964")) d = d.slice(5);
+  else if (d.startsWith("964")) d = d.slice(3);
+  else if (d.startsWith("0")) d = d.slice(1);
+  return d.length >= min ? d : "";
+}
+
 export interface ResolvedGenerationFilter {
   ipKey?: string;
+  /** Exact normalised customer phone. */
+  phone?: string;
   ordered?: boolean;
   maker?: "customer" | "staff" | { staffId: string };
   shape?: string;
   since?: Date;
   until?: Date;
-  search?: { text: string; orderIds: string[] };
+  /** `phoneDigits`: the digits of a phone-like search text ('' when it is not one); matched as a substring of phone. */
+  search?: { text: string; orderIds: string[]; phoneDigits: string };
 }
 
 /** A lone UTF-16 surrogate (cannot be percent-encoded: encodeURIComponent throws on it). */
@@ -71,6 +98,10 @@ export function resolveGenerationFilter(f: AiGenerationFilter): ResolvedGenerati
     if (typeof f.ipKey !== "string" || !encodable(f.ipKey)) return null;
     out.ipKey = f.ipKey;
   }
+  if (f.phone !== undefined) {
+    if (typeof f.phone !== "string" || !LEAD_PHONE_RE.test(f.phone)) return null;
+    out.phone = f.phone;
+  }
   if (f.ordered !== undefined) {
     if (typeof f.ordered !== "boolean") return null;
     out.ordered = f.ordered;
@@ -96,9 +127,26 @@ export function resolveGenerationFilter(f: AiGenerationFilter): ResolvedGenerati
     const ids = Array.isArray(f.search?.orderIds) ? f.search.orderIds : [];
     const orderIds = [...new Set(ids.filter((i): i is string => typeof i === "string" && ID_RE.test(i)))].slice(0, SEARCH_ORDER_IDS_MAX);
     if (text === "" && orderIds.length === 0) return null;
-    out.search = { text, orderIds };
+    out.search = { text, orderIds, phoneDigits: phoneDigitsOf(text) };
   }
   return out;
+}
+
+/** True when the query would touch the `phone` column (an exact phone filter, or the digits of a phone-like search). */
+export function filterUsesPhone(r: ResolvedGenerationFilter): boolean {
+  return r.phone !== undefined || (r.search !== undefined && r.search.phoneDigits !== "");
+}
+
+/**
+ * The same filter for a database that has no `ai_generations.phone` column yet (migration 20261201000000 not applied):
+ * no row has a phone there, so an exact phone filter matches nothing (null = no rows) and a phone-digits search falls
+ * back to its other clauses (null when nothing else is left). Pure; used by the Supabase adapter's fail-open retry.
+ */
+export function withoutPhone(r: ResolvedGenerationFilter): ResolvedGenerationFilter | null {
+  if (r.phone !== undefined) return null;
+  if (!r.search) return r;
+  if (r.search.text === "" && r.search.orderIds.length === 0) return null;
+  return { ...r, search: { ...r.search, phoneDigits: "" } };
 }
 
 /**
@@ -120,6 +168,7 @@ function ilikeText(text: string): string {
 export function generationFilterQuery(r: ResolvedGenerationFilter): string {
   let qs = "";
   if (r.ipKey !== undefined) qs += `&ip_key=eq.${encodeURIComponent(r.ipKey)}`;
+  if (r.phone !== undefined) qs += `&phone=eq.${encodeURIComponent(r.phone)}`;
   if (r.ordered !== undefined) qs += r.ordered ? "&order_id=not.is.null" : "&order_id=is.null";
   if (r.maker === "customer") qs += "&staff_id=is.null";
   else if (r.maker === "staff") qs += "&staff_id=not.is.null";
@@ -133,15 +182,18 @@ export function generationFilterQuery(r: ResolvedGenerationFilter): string {
       const pat = `"*${ilikeText(r.search.text)}*"`;
       clauses.push(`idea.ilike.${pat}`, `instructions.ilike.${pat}`);
     }
+    // Digits only (phoneDigitsOf), so the quoted value needs no escaping.
+    if (r.search.phoneDigits !== "") clauses.push(`phone.like."*${r.search.phoneDigits}*"`);
     if (r.search.orderIds.length > 0) clauses.push(`order_id.in.(${r.search.orderIds.map((i) => `"${i}"`).join(",")})`);
     qs += `&or=${encodeURIComponent(`(${clauses.join(",")})`)}`;
   }
   return qs;
 }
 
-/** In-memory twin of generationFilterQuery for the local adapter (text: case-insensitive substring of idea or instructions). */
+/** In-memory twin of generationFilterQuery for the local adapter (text: case-insensitive substring of idea or instructions, or the digits of a phone search inside phone). */
 export function matchesGenerationFilter(g: AiGenerationRecord, r: ResolvedGenerationFilter): boolean {
   if (r.ipKey !== undefined && g.ipKey !== r.ipKey) return false;
+  if (r.phone !== undefined && g.phone !== r.phone) return false;
   if (r.ordered !== undefined && (g.orderId != null) !== r.ordered) return false;
   if (r.maker === "customer" && g.staffId != null) return false;
   if (r.maker === "staff" && g.staffId == null) return false;
@@ -158,7 +210,8 @@ export function matchesGenerationFilter(g: AiGenerationRecord, r: ResolvedGenera
     const byText =
       needle !== "" && (String(g.idea ?? "").toLowerCase().includes(needle) || String(g.instructions ?? "").toLowerCase().includes(needle));
     const byOrder = g.orderId != null && r.search.orderIds.includes(g.orderId);
-    if (!byText && !byOrder) return false;
+    const byPhone = r.search.phoneDigits !== "" && typeof g.phone === "string" && g.phone.includes(r.search.phoneDigits);
+    if (!byText && !byOrder && !byPhone) return false;
   }
   return true;
 }

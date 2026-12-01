@@ -6,6 +6,7 @@
  */
 import { effectiveDpi } from '@/lib/units';
 import { aiSizeDrifted } from './logic';
+import type { StretchIdResult } from './orderApi';
 import type { SubmitInput } from './submitFlow';
 import type { DesignSource, Shape, StickerSpec } from '@/lib/types';
 
@@ -70,10 +71,28 @@ export function stretchSubmit(p: {
   seed: string | undefined;
   /** Makes the stretched file (called at submit only). */
   prepare: () => Promise<File>;
-}): { add: Pick<SubmitInput, 'stretch' | 'aiUploadId'>; seed: string | undefined } {
-  if (!p.stretch) return { add: {}, seed: p.seed };
+  /**
+   * The accepted AI design is a customer's protected preview: the browser never makes or uploads a file for it. A
+   * stretched one is made on the server from the print file (`prepareProtected`, from the accepted AI upload); the
+   * order is marked protected so no flow can upload the preview.
+   */
+  protectedAi?: boolean;
+  prepareProtected?: () => Promise<StretchIdResult>;
+}): { add: Pick<SubmitInput, 'stretch' | 'aiUploadId' | 'protectedAi'>; seed: string | undefined } {
+  const mark = p.protectedAi ? { protectedAi: true as const } : {};
+  if (!p.stretch) return { add: { ...mark }, seed: p.seed };
   return {
-    add: { stretch: { widthUm: p.spec.widthUm, heightUm: p.spec.heightUm, prepare: p.prepare }, ...(p.seed ? { aiUploadId: p.seed } : {}) },
+    add: {
+      stretch: {
+        widthUm: p.spec.widthUm,
+        heightUm: p.spec.heightUm,
+        prepare: p.prepare,
+        // Only a protected design with its print file known can be stretched on the server.
+        ...(p.protectedAi && p.seed && p.prepareProtected ? { prepareProtected: p.prepareProtected } : {}),
+      },
+      ...(p.seed ? { aiUploadId: p.seed } : {}),
+      ...mark,
+    },
     seed: undefined,
   };
 }

@@ -20,7 +20,17 @@ import {
 } from "./ai-helpers";
 
 type Gen =
-  | { ok: true; uploadId: string; png: string; pxWidth: number; pxHeight: number; remainingToday: number | null }
+  | {
+      ok: true;
+      uploadId: string;
+      png?: string;
+      preview?: string;
+      pxWidth: number;
+      pxHeight: number;
+      remainingToday: number | null;
+      protected?: true;
+      printTrim?: { width: number; height: number };
+    }
   | { ok: false; error: string };
 
 const reportError = vi.hoisted(() => vi.fn());
@@ -78,6 +88,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The stored print file of a generation (the customer answer carries only a preview). */
+async function storedBytes(uploadId: string): Promise<Buffer> {
+  const stored = await getStorage().readUpload(uploadId);
+  if (!stored) throw new Error("no stored upload");
+  return Buffer.from(stored.bytes);
+}
+
 async function saveRef(id: string, bytes: Uint8Array, mime = "image/png") {
   await getStorage().saveUpload(id, bytes, { mime, originalName: "ref", bytes: bytes.length, createdAt: new Date().toISOString() });
 }
@@ -96,10 +113,17 @@ describe("POST /api/design/generate", () => {
     const stored = await getStorage().readUpload(out.uploadId);
     expect(stored?.meta.mime).toBe("image/png");
     expect(stored?.meta.originalName).toBe("ai-design.png");
-    expect(Buffer.from(stored!.bytes).toString("base64")).toBe(out.png);
-    const meta = await sharp(Buffer.from(out.png, "base64")).metadata();
+    expect(stored?.meta.protected).toBe(true);
+    // The customer gets a watermarked preview and no print file; key order is part of the contract.
+    expect(out.png).toBeUndefined();
+    expect(Object.keys(out)).toEqual(["ok", "uploadId", "preview", "pxWidth", "pxHeight", "remainingToday", "protected"]);
+    expect(out.protected).toBe(true);
+    const meta = await sharp(await storedBytes(out.uploadId)).metadata();
     expect(meta.format).toBe("png");
     expect(meta.hasAlpha).toBe(false); // circle: flattened
+    const previewMeta = await sharp(Buffer.from(out.preview!, "base64")).metadata();
+    expect(previewMeta.format).toBe("png");
+    expect([previewMeta.width, previewMeta.height]).toEqual([64, 64]); // never upscaled
 
     expect(calls).toHaveLength(1);
     expect(calls[0].path).toBe("/images/generations");
@@ -262,8 +286,12 @@ describe("POST /api/design/generate", () => {
     stubOpenAi(() => modelCustomPng().then(imageResponse));
     const out = await read(await call(body({ shape: "custom", widthUm: 60000, heightUm: 60000 })));
     if (!out.ok) throw new Error(out.error);
-    const meta = await sharp(Buffer.from(out.png, "base64")).metadata();
-    expect(meta.hasAlpha).toBe(true);
+    expect((await sharp(await storedBytes(out.uploadId)).metadata()).hasAlpha).toBe(true);
+    // The preview keeps the alpha too: the builder's custom decode needs it.
+    expect((await sharp(Buffer.from(out.preview!, "base64")).metadata()).hasAlpha).toBe(true);
+    // The exact alpha box of the print file (modelCustomPng draws a 24 x 30 subject) goes with the preview: its own box is a few percent off.
+    expect(out.printTrim).toEqual({ width: 24, height: 30 });
+    expect(Object.keys(out)).toEqual(["ok", "uploadId", "preview", "pxWidth", "pxHeight", "remainingToday", "protected", "printTrim"]);
   });
 
   it("generate custom: an image with no transparency is refused and the paid use is kept", async () => {
@@ -484,7 +512,7 @@ describe("POST /api/design/generate", () => {
       expect(sent.prompt).toContain("the whole sticker is one continuous picture");
       expect(out.pxHeight).toBe(480);
       expect(out.pxWidth).toBe(Math.round((480 * 100000) / 30000));
-      const meta = await sharp(Buffer.from(out.png, "base64")).metadata();
+      const meta = await sharp(await storedBytes(out.uploadId)).metadata();
       expect([meta.width, meta.height]).toEqual([out.pxWidth, out.pxHeight]);
       expect(meta.hasAlpha).toBe(false);
     });
@@ -510,7 +538,12 @@ describe("POST /api/design/generate", () => {
       const { rows } = await getStorage().aiListGenerations!({ limit: 10, offset: 0 });
       expect(rows).toHaveLength(1);
       const stored = await getStorage().readUpload(out.uploadId);
-      expect(Buffer.from(stored!.bytes).toString("base64")).toBe(out.png);
+      expect(stored?.meta.protected).toBe(true);
+      const previewMeta = await sharp(Buffer.from(out.preview!, "base64")).metadata();
+      // 3360 x 480 is 1.6 M pixels: the preview is area-capped, keeps the ratio and stays readable.
+      expect(previewMeta.width! * previewMeta.height!).toBeLessThanOrEqual(262_144);
+      expect(previewMeta.width! / previewMeta.height!).toBeCloseTo(7, 0);
+      expect(previewMeta.height!).toBeGreaterThanOrEqual(150);
     });
 
     it("portrait 7:1 asks for 480x1424 and answers 480 x 3360", async () => {
@@ -624,7 +657,7 @@ describe("POST /api/design/generate", () => {
       stubOpenAi(() => imageResponse(noisy));
       const out = await read(await call(rectBody({ widthUm: 280000, heightUm: 40000 })));
       if (!out.ok) throw new Error(out.error);
-      expect(Buffer.from(out.png, "base64").byteLength).toBeLessThanOrEqual(3_200_000);
+      expect((await storedBytes(out.uploadId)).byteLength).toBeLessThanOrEqual(3_200_000);
       expect(out.pxWidth / out.pxHeight).toBeGreaterThan(6.5);
       expect(out.pxWidth / out.pxHeight).toBeLessThan(7.5);
     });
@@ -851,5 +884,110 @@ describe("generate: time budget", () => {
     const spy = vi.spyOn(AbortSignal, "timeout");
     expect((await runGenerate(req(), body())).body.ok).toBe(true);
     expect(spy).toHaveBeenCalledWith(AI_OPENAI_TIMEOUT_MS);
+  });
+});
+
+describe("phone gate on POST /api/design/generate", () => {
+  const PHONE = "9647701234567";
+  type Stubs = {
+    aiIsPhoneBlocked: ReturnType<typeof vi.fn>;
+    aiTouchLead: ReturnType<typeof vi.fn>;
+  };
+  /** Adds the optional phone methods to this test's adapter instance (the adapters bring their own; these record the calls). */
+  function stubLeads(over: Partial<Stubs> = {}): Stubs {
+    const stubs: Stubs = {
+      aiIsPhoneBlocked: vi.fn(async () => false),
+      aiTouchLead: vi.fn(async () => undefined),
+      ...over,
+    };
+    Object.assign(getStorage(), stubs);
+    return stubs;
+  }
+
+  it("a blocked phone gets the answer of a blocked IP before anything is reserved or sent", async () => {
+    const calls = stubOpenAi(() => imageResponse(png));
+    const stubs = stubLeads({ aiIsPhoneBlocked: vi.fn(async () => true) });
+    const reserve = vi.spyOn(getStorage(), "aiReserve");
+    const res = await call(body({ phone: "0770 123 4567" }));
+    expect(res.status).toBe(403);
+    expect(await read(res)).toEqual({ ok: false, error: "blocked" });
+    expect(stubs.aiIsPhoneBlocked).toHaveBeenCalledWith(PHONE);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    expect(await imageUsage()).toBe(0);
+  });
+
+  it("fails open when the block check throws, and reports a fixed code only", async () => {
+    stubOpenAi(() => imageResponse(png));
+    stubLeads({
+      aiIsPhoneBlocked: vi.fn(async () => {
+        throw new Error(`relation ai_leads does not exist ${PHONE}`);
+      }),
+    });
+    const out = await read(await call(body({ phone: PHONE })));
+    expect(out.ok).toBe(true);
+    const reported = JSON.stringify(reportError.mock.calls.map((c) => [String(c[0]?.message ?? c[0]), c[1]]));
+    expect(reported).toContain("phone_check");
+    expect(reported).not.toContain(PHONE);
+    expect(reported).not.toContain("770");
+  });
+
+  it("fails open when the adapter has no phone methods", async () => {
+    stubOpenAi(() => imageResponse(png));
+    Object.assign(getStorage(), { aiIsPhoneBlocked: undefined, aiTouchLead: undefined });
+    expect((await read(await call(body({ phone: PHONE })))).ok).toBe(true);
+  });
+
+  it("records the phone on the generation and touches the lead as a design", async () => {
+    stubOpenAi(() => imageResponse(png));
+    const stubs = stubLeads();
+    const ip = "10.7.7.7";
+    const out = await read(await call(body({ phone: "+964 770 123 4567" }), ip));
+    if (!out.ok) throw new Error(out.error);
+    const { rows } = await getStorage().aiListGenerations!({ limit: 5, offset: 0 });
+    expect(rows[0]).toMatchObject({ uploadId: out.uploadId, phone: PHONE });
+    expect(stubs.aiTouchLead).toHaveBeenCalledTimes(1);
+    expect(stubs.aiTouchLead).toHaveBeenCalledWith(PHONE, ip, aiIpKey(ip), true);
+  });
+
+  it("a failing lead touch never fails the generation", async () => {
+    stubOpenAi(() => imageResponse(png));
+    stubLeads({
+      aiTouchLead: vi.fn(async () => {
+        throw new Error(`boom ${PHONE}`);
+      }),
+    });
+    const out = await read(await call(body({ phone: PHONE })));
+    expect(out.ok).toBe(true);
+    expect(JSON.stringify(reportError.mock.calls)).not.toContain(PHONE);
+  });
+
+  it("an invalid or odd phone is ignored: no check, no touch, no phone on the row, still ok", async () => {
+    stubOpenAi(() => imageResponse(png));
+    const stubs = stubLeads();
+    for (const phone of ["12345", "", "x".repeat(500), 12345, null]) {
+      const out = await read(await call(body({ phone })));
+      expect(out.ok).toBe(true);
+    }
+    expect(stubs.aiIsPhoneBlocked).not.toHaveBeenCalled();
+    expect(stubs.aiTouchLead).not.toHaveBeenCalled();
+    const { rows } = await getStorage().aiListGenerations!({ limit: 10, offset: 0 });
+    expect(rows).toHaveLength(5);
+    for (const r of rows) expect(r.phone ?? null).toBeNull();
+  });
+
+  it("no phone: nothing is checked or touched (an old page works as before)", async () => {
+    stubOpenAi(() => imageResponse(png));
+    const stubs = stubLeads();
+    expect((await read(await call(body()))).ok).toBe(true);
+    expect(stubs.aiIsPhoneBlocked).not.toHaveBeenCalled();
+    expect(stubs.aiTouchLead).not.toHaveBeenCalled();
+  });
+
+  it("a failed generation (OpenAI error) touches no lead", async () => {
+    stubOpenAi(() => jsonResponse({ error: { code: "server_error" } }, 500));
+    const stubs = stubLeads();
+    expect(await read(await call(body({ phone: PHONE })))).toEqual({ ok: false, error: "failed" });
+    expect(stubs.aiTouchLead).not.toHaveBeenCalled();
   });
 });

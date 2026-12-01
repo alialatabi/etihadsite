@@ -13,6 +13,8 @@ export const admin = {
     stats: 'الإحصائيات',
     customers: 'الزبائن',
     designs: 'التصاميم',
+    /** Link to /admin/designs/phones (the phone numbers customers gave at the phone gate). */
+    phones: 'أرقام الزبائن',
     settings: 'الإعدادات',
     site: 'الموقع',
     logout: 'خروج',
@@ -296,6 +298,8 @@ export const admin = {
       label: 'فلترة التصاميم',
       search: 'بحث',
       searchPlaceholder: 'اسم الزبون، الموبايل، رقم الطلب، أو الفكرة',
+      /** The `?phone=` filter (a phone from the phones page or a design card). */
+      phone: 'رقم الموبايل',
       status: 'الحالة',
       statusAll: 'الكل',
       statusOrdered: 'انطلب',
@@ -324,6 +328,12 @@ export const admin = {
       whatsapp: 'واتساب',
       /** {no} = the order number. */
       whatsappText: 'هلا، بخصوص طلبك رقم {no} من مطبعة سوفتي',
+      /** A WhatsApp message to a lead (a phone from the phone gate) with NO order number. */
+      leadWhatsappText: 'هلا، شفنا إنك صمّمت ستيكر بموقع مطبعة سوفتي. إذا تحتاج مساعدة بالتصميم أو الطلب احنا حاضرين.',
+      /** The phone a design was made with (shown when there is no order). */
+      phone: 'رقم الزبون',
+      /** Link on a design card to the filter `?phone=<this phone>`. */
+      phoneDesigns: 'تصاميم هذا الرقم',
       downloadImage: 'نزّل الصورة',
       downloadSheet: 'نزّل ورقة مسفطة (PDF)',
       /** The sheet button while the server builds the PDF. */
@@ -340,6 +350,48 @@ export const admin = {
       tooNew: 'التصميم جديد وممكن زبون يطلبه هسه. جرّب بعد ساعتين.',
       failed: 'ما گدرنا نحذف، جرّب مرة ثانية.',
       invalid: 'رقم التصميم مو صحيح.',
+    },
+    /** Link in the designs page header to the phones page. */
+    phonesLink: 'أرقام الزبائن',
+    /** /admin/designs/phones: the numbers customers gave at the phone gate. */
+    phones: {
+      title: 'أرقام الزبائن',
+      intro: 'الأرقام اللي كتبها الزبائن بعد أول تصميم. تكدر تشوف تصاميم كل رقم والعناوين (IP) اللي صمّم منها، وتحظر الرقم.',
+      back: 'رجوع للتصاميم',
+      empty: 'ماكو أرقام بعد.',
+      searchLabel: 'بحث برقم الموبايل',
+      searchPlaceholder: '770 123 4567',
+      searchSubmit: 'ابحث',
+      searchClear: 'امسح',
+      /** {n} = how many numbers are listed, {unit} = the plural of «رقم» (phonePlural, via count()). */
+      capped: 'يظهر آخر {n} {unit} فقط.',
+      phonePlural: { zero: 'أرقام', one: 'رقم', two: 'رقمين', few: 'أرقام', many: 'رقم', other: 'رقم' },
+      columns: {
+        phone: 'الموبايل',
+        designs: 'التصاميم',
+        firstSeen: 'أول مرة',
+        lastSeen: 'آخر مرة',
+        ips: 'عناوين IP',
+        blocked: 'الحالة',
+        actions: 'إجراءات',
+      },
+      /** The state cell and the badge of a blocked phone. */
+      blockedBadge: 'محظور',
+      activeBadge: 'شغّال',
+      blockPhone: 'احظر الرقم',
+      unblockPhone: 'ألغِ حظر الرقم',
+      viewDesigns: 'عرض التصاميم',
+      whatsapp: 'واتساب',
+      /** An IP row: {n} = how many times this phone designed from it, {unit} = timesPlural (via count()). */
+      ipCount: '{n} {unit}',
+      timesPlural: { zero: 'مرات', one: 'مرة', two: 'مرتين', few: 'مرات', many: 'مرة', other: 'مرة' },
+      ipLast: 'آخر مرة',
+      noIps: 'ماكو عنوان IP مسجّل',
+      /** Shown next to the IP list: blocking a phone does not block its IPs. */
+      ipsNote: 'حظر الرقم ما يحظر عناوينه. إذا تريد، احظر كل عنوان بزر «احظر» جنبه.',
+      blockFailed: 'ما گدرنا نغيّر حالة الرقم، جرّب مرة ثانية.',
+      invalid: 'رقم الموبايل مو صحيح.',
+      notReady: 'لازم تطبّق تحديث قاعدة البيانات أول (phone_gate).',
     },
     /** Errors of GET /api/admin/designs/<id>/sheet (JSON `message`). */
     sheet: {

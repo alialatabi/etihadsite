@@ -312,3 +312,13 @@
   outline-offset: 3px;
   --tw-ring-shadow: 0 0 #0000;
 }
+
+/*
+ * A customer's AI design preview is never printed from the browser (the print file stays on the server):
+ * protect.tsx marks every protected picture with .design-protected.
+ */
+@media print {
+  .design-protected {
+    display: none !important;
+  }
+}

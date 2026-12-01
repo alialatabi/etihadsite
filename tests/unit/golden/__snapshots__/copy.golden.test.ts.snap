@@ -22,7 +22,7 @@ exports[`golden: Arabic copy (@/content/ar) > every {placeholder} used anywhere 
   "{max} x7",
   "{mb} x4",
   "{min} x1",
-  "{n} x15",
+  "{n} x17",
   "{name} x6",
   "{no} x2",
   "{pages} x1",
@@ -36,7 +36,7 @@ exports[`golden: Arabic copy (@/content/ar) > every {placeholder} used anywhere 
   "{step} x1",
   "{to} x1",
   "{total} x1",
-  "{unit} x2",
+  "{unit} x4",
   "{upright} x1",
   "{w} x3",
 ]
@@ -57,6 +57,7 @@ exports[`golden: Arabic copy (@/content/ar) > export "admin" 1`] = `
     "stats": "الإحصائيات",
     "customers": "الزبائن",
     "designs": "التصاميم",
+    "phones": "أرقام الزبائن",
     "settings": "الإعدادات",
     "site": "الموقع",
     "logout": "خروج"
@@ -363,6 +364,7 @@ exports[`golden: Arabic copy (@/content/ar) > export "admin" 1`] = `
       "label": "فلترة التصاميم",
       "search": "بحث",
       "searchPlaceholder": "اسم الزبون، الموبايل، رقم الطلب، أو الفكرة",
+      "phone": "رقم الموبايل",
       "status": "الحالة",
       "statusAll": "الكل",
       "statusOrdered": "انطلب",
@@ -386,6 +388,9 @@ exports[`golden: Arabic copy (@/content/ar) > export "admin" 1`] = `
       "customer": "الزبون",
       "whatsapp": "واتساب",
       "whatsappText": "هلا، بخصوص طلبك رقم {no} من مطبعة سوفتي",
+      "leadWhatsappText": "هلا، شفنا إنك صمّمت ستيكر بموقع مطبعة سوفتي. إذا تحتاج مساعدة بالتصميم أو الطلب احنا حاضرين.",
+      "phone": "رقم الزبون",
+      "phoneDesigns": "تصاميم هذا الرقم",
       "downloadImage": "نزّل الصورة",
       "downloadSheet": "نزّل ورقة مسفطة (PDF)",
       "sheetPending": "دا يتحضّر…",
@@ -401,6 +406,56 @@ exports[`golden: Arabic copy (@/content/ar) > export "admin" 1`] = `
       "tooNew": "التصميم جديد وممكن زبون يطلبه هسه. جرّب بعد ساعتين.",
       "failed": "ما گدرنا نحذف، جرّب مرة ثانية.",
       "invalid": "رقم التصميم مو صحيح."
+    },
+    "phonesLink": "أرقام الزبائن",
+    "phones": {
+      "title": "أرقام الزبائن",
+      "intro": "الأرقام اللي كتبها الزبائن بعد أول تصميم. تكدر تشوف تصاميم كل رقم والعناوين (IP) اللي صمّم منها، وتحظر الرقم.",
+      "back": "رجوع للتصاميم",
+      "empty": "ماكو أرقام بعد.",
+      "searchLabel": "بحث برقم الموبايل",
+      "searchPlaceholder": "770 123 4567",
+      "searchSubmit": "ابحث",
+      "searchClear": "امسح",
+      "capped": "يظهر آخر {n} {unit} فقط.",
+      "phonePlural": {
+        "zero": "أرقام",
+        "one": "رقم",
+        "two": "رقمين",
+        "few": "أرقام",
+        "many": "رقم",
+        "other": "رقم"
+      },
+      "columns": {
+        "phone": "الموبايل",
+        "designs": "التصاميم",
+        "firstSeen": "أول مرة",
+        "lastSeen": "آخر مرة",
+        "ips": "عناوين IP",
+        "blocked": "الحالة",
+        "actions": "إجراءات"
+      },
+      "blockedBadge": "محظور",
+      "activeBadge": "شغّال",
+      "blockPhone": "احظر الرقم",
+      "unblockPhone": "ألغِ حظر الرقم",
+      "viewDesigns": "عرض التصاميم",
+      "whatsapp": "واتساب",
+      "ipCount": "{n} {unit}",
+      "timesPlural": {
+        "zero": "مرات",
+        "one": "مرة",
+        "two": "مرتين",
+        "few": "مرات",
+        "many": "مرة",
+        "other": "مرة"
+      },
+      "ipLast": "آخر مرة",
+      "noIps": "ماكو عنوان IP مسجّل",
+      "ipsNote": "حظر الرقم ما يحظر عناوينه. إذا تريد، احظر كل عنوان بزر «احظر» جنبه.",
+      "blockFailed": "ما گدرنا نغيّر حالة الرقم، جرّب مرة ثانية.",
+      "invalid": "رقم الموبايل مو صحيح.",
+      "notReady": "لازم تطبّق تحديث قاعدة البيانات أول (phone_gate)."
     },
     "sheet": {
       "notFound": "التصميم مو موجود.",
@@ -437,13 +492,13 @@ exports[`golden: Arabic copy (@/content/ar) > export "admin" 2`] = `
 {
   "arrays": 1,
   "booleans": 0,
-  "chars": 4581,
+  "chars": 5313,
   "functions": 0,
   "nulls": 0,
   "numbers": 0,
-  "objects": 28,
-  "sha256OfRawJson": "5fa57fb981874e8a51e18ed15f7069cc24e985caa157271e8afae6b920d0dba9",
-  "strings": 330,
+  "objects": 32,
+  "sha256OfRawJson": "3e9ea9ed5d9c3a2baacc209b4473b5d3610a799fa6b4a8a14d164715d071fac8",
+  "strings": 377,
 }
 `;
 
@@ -535,6 +590,7 @@ exports[`golden: Arabic copy (@/content/ar) > export "builder" 1`] = `
     },
     "printedText": "الكتابة:",
     "resultAlt": "التصميم المقترح",
+    "previewNote": "هذي معاينة بجودة قليلة وعليها علامة مائية. الطباعة تكون بالجودة الكاملة وبدون العلامة.",
     "remaining": "باقيلك {n} {attempts} اليوم",
     "attempts": {
       "zero": "محاولات",
@@ -563,8 +619,19 @@ exports[`golden: Arabic copy (@/content/ar) > export "builder" 1`] = `
       "failed": "صار خلل بالتصميم، ما انحسبت المحاولة. جرّب مرة لخ.",
       "invalid_request": "تأكد من الفكرة والصور وجرّب مرة لخ.",
       "unavailable": "التصميم بالموقع مو متوفر هسه.",
-      "network": "صار خلل بالاتصال. جرّب مرة لخ."
+      "network": "صار خلل بالاتصال. جرّب مرة لخ.",
+      "design_expired": "هذا التصميم انحذف لأن مضى عليه وقت. سوّي تصميم جديد."
     }
+  },
+  "phoneGate": {
+    "title": "تصميمك جاهز! اكتب رقمك حتى نكمل",
+    "body": "اكتب رقم موبايلك حتى نحفظ التصميم باسمك ونتواصل وياك إذا احتجت مساعدة.",
+    "label": "رقم الموبايل",
+    "placeholder": "770 123 4567",
+    "button": "استكمال التصميم",
+    "invalid": "اكتب رقم موبايل عراقي صحيح يبدأ بـ 07",
+    "note": "رقمك يبقى عدنا وما ننطيه لأحد.",
+    "sending": "لحظة…"
   },
   "upload": {
     "title": "ارفع تصميمك",
@@ -728,13 +795,13 @@ exports[`golden: Arabic copy (@/content/ar) > export "builder" 2`] = `
 {
   "arrays": 3,
   "booleans": 0,
-  "chars": 5343,
+  "chars": 5693,
   "functions": 0,
   "nulls": 0,
   "numbers": 0,
-  "objects": 24,
-  "sha256OfRawJson": "952b84383b0baaab7960aa8d56de86b2b8a6635aa54c69a75a5bf7acfc18c31e",
-  "strings": 220,
+  "objects": 25,
+  "sha256OfRawJson": "c335d803ad21b3a06f73ffb83cea449300b4220c73761908d9f77ebdc40228d4",
+  "strings": 230,
 }
 `;
 

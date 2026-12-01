@@ -4,6 +4,7 @@ import { A4_UM } from '@/lib/units';
 import { CountLabel } from './labels';
 import { tagCls } from '@/components/collage';
 import { cn } from '@/lib/utils';
+import { ProtectedFrame } from './protect';
 import type { MultiLayoutDesign, MultiLayoutResult } from '@/lib/types';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   hideBadge?: boolean;
   /** Text shown without a layout (default builder.preview.empty). */
   emptyText?: string;
+  /** A customer AI preview (watermarked, low resolution): no menu or drag, blurred while the window is not in front. */
+  protect?: boolean;
 }
 
 /**
@@ -22,11 +25,11 @@ interface Props {
  * the packer turned drawn turned 90° clockwise. Same technique as SheetPreview: each design's artwork is declared
  * ONCE in <defs> (one <image>, one clipPath) and every cell is a cheap <use>.
  */
-export const MultiSheetPreview = memo(function MultiSheetPreview({ layout, previewUrls, className, hideBadge, emptyText }: Props) {
+export const MultiSheetPreview = memo(function MultiSheetPreview({ layout, previewUrls, className, hideBadge, emptyText, protect = false }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
-  return (
-    <div className={cn('relative', className)}>
+  const sheet = (
+    <div className={protect ? 'relative' : cn('relative', className)}>
       <svg
         viewBox={`0 0 ${A4_UM.widthUm} ${A4_UM.heightUm}`}
         className="block h-auto w-full bg-white shadow-paper"
@@ -83,6 +86,7 @@ export const MultiSheetPreview = memo(function MultiSheetPreview({ layout, previ
       )}
     </div>
   );
+  return protect ? <ProtectedFrame className={className}>{sheet}</ProtectedFrame> : sheet;
 });
 
 const artId = (uid: string, i: number) => `art-${uid}-${i}`;

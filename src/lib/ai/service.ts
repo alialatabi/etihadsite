@@ -26,6 +26,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { reportError } from '@/lib/monitoring/report';
 import { sniffKind } from '@/lib/design/kind';
+import { normalisePhone } from '@/lib/parse/phone';
 import { ALPHA_THRESHOLD, alphaBoundingBox, hasAnyAlpha } from '@/lib/design/pixels';
 import { clientIp, limiters } from '@/lib/rate-limit';
 import { getSettings } from '@/lib/settings';
@@ -63,6 +64,7 @@ import {
 } from './config';
 import { translateInstructions } from './instructions';
 import { aiIpKey, aiLimitAddress } from './ip';
+import { makeProtectedPreview } from './preview';
 import { normaliseGenerated, prepareRef } from './normalise';
 import { extendImage, generateImage, type ImageRef } from './openai';
 import { fitLongPng, outpaintToAspect, type OutpaintResult } from './outpaint';
@@ -170,6 +172,20 @@ export async function customArtworkUsable(png: Uint8Array): Promise<boolean> {
 }
 
 /**
+ * The print file's alpha-trimmed box (ALPHA_THRESHOLD, exactly what the order's normalisation prints from a custom
+ * design), measured on the FULL file. A customer's browser holds only a downscaled preview whose own alpha box is a few
+ * percent off on a thin object (the resize spreads edge alpha), so the answer carries this exact box instead. Null when
+ * the file has no usable box.
+ */
+export async function printTrimBox(png: Uint8Array): Promise<{ width: number; height: number } | null> {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.channels !== 4) return null;
+  const px = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  const box = alphaBoundingBox(px, info.width, info.height, ALPHA_THRESHOLD);
+  return box ? { width: box.width, height: box.height } : null;
+}
+
+/**
  * Largest stored and returned PNG: base64 (×4/3) must stay well under Vercel's 4.5 MB response
  * limit, together with the rest of the JSON.
  */
@@ -212,6 +228,8 @@ export const generateRequestSchema = z
     // Not trimmed or transformed: the token signs the exact string.
     instructions: z.string().max(AI_INSTRUCTIONS_MAX_CHARS).optional(),
     instructionsToken: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    // Phone gate (customers only; the staff route ignores it). Anything that is not a usable phone is ignored, never an error.
+    phone: z.string().max(64).optional().catch(undefined),
   })
   .refine(circleSquare, 'circle must be square');
 
@@ -464,6 +482,19 @@ async function precheckAi(
 }
 
 /**
+ * True when the phone is blocked in the admin. Fails open: a missing method, table or any storage error means
+ * "not blocked", reported with a fixed code only (the phone never reaches a report).
+ */
+async function phoneBlocked(storage: AiStorage, phone: string): Promise<boolean> {
+  try {
+    return (await storage.aiIsPhoneBlocked?.(phone)) === true;
+  } catch {
+    report('ai.generate', 'phone check failed', { code: 'phone_check' }, 'warning');
+    return false;
+  }
+}
+
+/**
  * `startedAt`: when the route started (before the body read, which counts against its `maxDuration`);
  * without it the budget starts here. `clock` is for tests only (the time budget).
  */
@@ -478,6 +509,8 @@ export async function runGenerate(
   const parsed = generateRequestSchema.safeParse(json);
   if (!parsed.success) return failure('invalid_request');
   const req = parsed.data;
+  // Phone gate: only a customer's generation carries a phone; an unusable one is ignored.
+  const phone = actor.staffId === null && req.phone !== undefined ? normalisePhone(req.phone) : null;
 
   // Checked on the exact string received, before any clean-up.
   if (!briefTokenOk(req.visualDescription, req.briefToken)) return failure('invalid_request');
@@ -507,6 +540,9 @@ export async function runGenerate(
   const rl = (actor.guard === 'staff' ? guards.staffGenerate : guards.generate).check(actor.limiterKey(ip));
   // Staff get their own answer: 'ip_limit' means "the day's tries are used up" and the staff page would lock itself.
   if (!rl.ok) return failure(actor.guard === 'staff' ? 'rate_limited' : 'ip_limit', rl.retryAfterSec);
+
+  // A blocked phone gets exactly the answer of a blocked IP (customers only, before anything is reserved or downloaded).
+  if (phone !== null && (await phoneBlocked(storage, phone))) return failure('blocked');
 
   const day = shopDayKey(new Date());
   const { imagePerKey: perIpLimit, imageSite: siteLimit } = actor.limits(settings);
@@ -566,7 +602,7 @@ export async function runGenerate(
 
   // From here on every failure gives the use back: a failed try does not count.
   const giveBack = () => release(storage, { day, ipKey, kind: actor.imageKind }, 'ai.generate');
-  let stored: { uploadId: string; png: Uint8Array; pxWidth: number; pxHeight: number };
+  let stored: { uploadId: string; png: Uint8Array; pxWidth: number; pxHeight: number; preview?: string; printTrim?: { width: number; height: number } };
   try {
     // Edited instructions: the English the image model reads comes from the translator (after the reservation).
     let artwork = visualDescription;
@@ -667,14 +703,25 @@ export async function runGenerate(
     }
     const png = fitted.png;
 
+    // A customer never receives the print file, only a small watermarked preview (made before saving, so a failure gives the use back).
+    const preview =
+      actor.staffId === null
+        ? (await makeProtectedPreview(Buffer.from(png), req.shape)).png.toString('base64')
+        : undefined;
+
+    // A custom shape is ordered by its alpha box: the exact box of the full file goes with the preview.
+    const printTrim = preview !== undefined && req.shape === 'custom' ? ((await printTrimBox(png)) ?? undefined) : undefined;
+
     const uploadId = nanoid();
     await storage.saveUpload(uploadId, png, {
       mime: 'image/png',
       originalName: 'ai-design.png',
       bytes: png.byteLength,
       createdAt: new Date().toISOString(),
+      // The order route prints only this file (or one derived from it) for a protected design.
+      ...(actor.staffId === null ? { protected: true as const } : {}),
     });
-    stored = { uploadId, png, pxWidth: fitted.pxWidth, pxHeight: fitted.pxHeight };
+    stored = { uploadId, png, pxWidth: fitted.pxWidth, pxHeight: fitted.pxHeight, ...(preview !== undefined ? { preview } : {}), ...(printTrim ? { printTrim } : {}) };
   } catch {
     report('ai.generate', 'unexpected failure', { shape: req.shape });
     await giveBack();
@@ -702,6 +749,7 @@ export async function runGenerate(
     instructions: instructions === '' ? null : instructions,
     // Only a staff generation carries the account; a customer record keeps today's shape.
     ...(actor.staffId !== null ? { staffId: actor.staffId } : {}),
+    ...(phone !== null ? { phone } : {}),
   };
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -712,6 +760,31 @@ export async function runGenerate(
     }
   }
 
+  // Best effort: a lead that cannot be saved never fails a generation that is already stored and charged.
+  if (phone !== null) {
+    try {
+      await storage.aiTouchLead?.(phone, ip, ipKey, true);
+    } catch {
+      report('ai.generate', 'lead touch failed', { code: 'lead_touch' }, 'warning');
+    }
+  }
+
+  const remainingToday = ipKey === '' ? null : Math.max(0, perIpLimit - reserved.used);
+  // Customer: the watermarked preview and no `png` (key order is part of the contract). Staff: the stored file, as before.
+  if (stored.preview !== undefined) {
+    return {
+      body: {
+        ok: true,
+        uploadId: stored.uploadId,
+        preview: stored.preview,
+        pxWidth: stored.pxWidth,
+        pxHeight: stored.pxHeight,
+        remainingToday,
+        protected: true,
+        ...(stored.printTrim ? { printTrim: stored.printTrim } : {}),
+      },
+    };
+  }
   return {
     body: {
       ok: true,
@@ -719,7 +792,7 @@ export async function runGenerate(
       png: Buffer.from(stored.png).toString('base64'),
       pxWidth: stored.pxWidth,
       pxHeight: stored.pxHeight,
-      remainingToday: ipKey === '' ? null : Math.max(0, perIpLimit - reserved.used),
+      remainingToday,
     },
   };
 }

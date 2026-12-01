@@ -18,6 +18,7 @@ import type {
   AiGenerationFilter,
   AiGenerationRecord,
   AiKind,
+  AiLeadRecord,
   AiReserveResult,
   AiUsageRow,
   AnalyticsEvent,
@@ -38,7 +39,7 @@ import {
   uploadMetaPath,
   uploadPath,
 } from "./paths";
-import { matchesGenerationFilter, resolveGenerationFilter } from "./generation-filter";
+import { LEAD_PHONE_RE, matchesGenerationFilter, phoneDigitsOf, resolveGenerationFilter } from "./generation-filter";
 import { purgeBounds } from "./purge-rules";
 import { parseStoredSettings } from "./settings-schema";
 import { StaffStorageError } from "./staff-errors";
@@ -50,6 +51,8 @@ const AI_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EVENT_FILE_RE = /^events-(\d{4})-(\d{2})\.jsonl$/;
 const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+/** A lead with its IPs newest first (same order as the Supabase adapter); a copy, the stored list is untouched. */
+const sortedIps = (l: AiLeadRecord): AiLeadRecord => ({ ...l, ips: [...l.ips].sort((a, b) => cmp(b.lastAt, a.lastAt) || cmp(a.ipKey, b.ipKey)) });
 
 export class LocalStorage implements StorageAdapter {
   readonly root: string;
@@ -380,7 +383,7 @@ export class LocalStorage implements StorageAdapter {
     return next;
   }
 
-  private async readAiList<T>(name: "usage" | "generations" | "blocks" | "staff"): Promise<T[]> {
+  private async readAiList<T>(name: "usage" | "generations" | "blocks" | "staff" | "leads"): Promise<T[]> {
     const raw = await this.readOptional(`ai/${name}.json`);
     if (!raw) return [];
     try {
@@ -394,7 +397,7 @@ export class LocalStorage implements StorageAdapter {
     }
   }
 
-  private writeAiList(name: "usage" | "generations" | "blocks" | "staff", list: unknown[]): Promise<void> {
+  private writeAiList(name: "usage" | "generations" | "blocks" | "staff" | "leads", list: unknown[]): Promise<void> {
     return this.writeAtomic(`ai/${name}.json`, JSON.stringify(list, null, 2));
   }
 
@@ -573,6 +576,89 @@ export class LocalStorage implements StorageAdapter {
   async aiListBlocks(): Promise<AiBlock[]> {
     const list = await this.readAiList<AiBlock>("blocks");
     return list.sort((x, y) => cmp(y.createdAt, x.createdAt));
+  }
+
+  /* ───────────── Phone gate: leads (dev only; ai/leads.json, never purged) ───────────── */
+
+  /** Same semantics as rpc ai_touch_lead: upserts the lead and (when ipKey is not empty) its IP row. */
+  aiTouchLead(phone: string, ip: string, ipKey: string, design: boolean): Promise<void> {
+    if (typeof phone !== "string" || !LEAD_PHONE_RE.test(phone)) return Promise.reject(new Error("Invalid phone"));
+    return this.withAiLock(async () => {
+      const list = await this.readAiList<AiLeadRecord>("leads");
+      const now = new Date().toISOString();
+      let lead = list.find((l) => l.phone === phone);
+      if (!lead) {
+        lead = { phone, firstAt: now, lastAt: now, designs: 0, blocked: false, blockedAt: null, ips: [] };
+        list.push(lead);
+      }
+      lead.lastAt = now;
+      if (design) lead.designs += 1;
+      if (ipKey !== "") {
+        const row = lead.ips.find((i) => i.ipKey === ipKey);
+        if (row) {
+          row.count += 1;
+          row.lastAt = now;
+          row.ip = ip;
+        } else {
+          lead.ips.push({ ipKey, ip, firstAt: now, lastAt: now, count: 1 });
+        }
+      }
+      await this.writeAiList("leads", list);
+    });
+  }
+
+  /** No matching row = no-op. */
+  aiSetGenerationPhone(uploadId: string, phone: string): Promise<void> {
+    if (!ID_RE.test(uploadId) || typeof phone !== "string" || !LEAD_PHONE_RE.test(phone)) return Promise.resolve();
+    return this.withAiLock(async () => {
+      const list = await this.readAiList<AiGenerationRecord>("generations");
+      const g = list.find((x) => x.uploadId === uploadId);
+      if (!g) return;
+      g.phone = phone;
+      await this.writeAiList("generations", list);
+    });
+  }
+
+  /** Most recently active first; `search` is a phone search (digits). At most min(limit, 500). */
+  async aiListLeads(opts: { limit: number; search?: string }): Promise<AiLeadRecord[]> {
+    const limit = Math.min(Math.floor(opts.limit), 500);
+    if (!(limit >= 1)) return [];
+    let digits = "";
+    if (opts.search !== undefined && opts.search.trim() !== "") {
+      digits = phoneDigitsOf(opts.search, 3);
+      if (digits === "") return [];
+    }
+    const list = (await this.readAiList<AiLeadRecord>("leads")).filter((l) => digits === "" || l.phone.includes(digits));
+    return list.sort((x, y) => cmp(y.lastAt, x.lastAt) || cmp(x.phone, y.phone)).slice(0, limit).map(sortedIps);
+  }
+
+  async aiGetLead(phone: string): Promise<AiLeadRecord | null> {
+    if (typeof phone !== "string" || !LEAD_PHONE_RE.test(phone)) return null;
+    const lead = (await this.readAiList<AiLeadRecord>("leads")).find((l) => l.phone === phone);
+    return lead ? sortedIps(lead) : null;
+  }
+
+  /** Creates the lead row when there is none (a phone can be blocked before it designs). */
+  aiSetLeadBlocked(phone: string, blocked: boolean): Promise<void> {
+    if (typeof phone !== "string" || !LEAD_PHONE_RE.test(phone)) return Promise.reject(new Error("Invalid phone"));
+    return this.withAiLock(async () => {
+      const list = await this.readAiList<AiLeadRecord>("leads");
+      const now = new Date().toISOString();
+      let lead = list.find((l) => l.phone === phone);
+      if (!lead) {
+        lead = { phone, firstAt: now, lastAt: now, designs: 0, blocked: false, blockedAt: null, ips: [] };
+        list.push(lead);
+      }
+      lead.blocked = blocked === true;
+      lead.blockedAt = blocked === true ? now : null;
+      await this.writeAiList("leads", list);
+    });
+  }
+
+  async aiIsPhoneBlocked(phone: string): Promise<boolean> {
+    if (typeof phone !== "string" || !LEAD_PHONE_RE.test(phone)) return false;
+    const lead = (await this.readAiList<AiLeadRecord>("leads")).find((l) => l.phone === phone);
+    return lead?.blocked === true;
   }
 
   /** Deletes usage counters of days before `day` (YYYY-MM-DD). Returns `ai_usage:<n>` (empty when none). */

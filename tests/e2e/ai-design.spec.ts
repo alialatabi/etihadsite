@@ -11,6 +11,7 @@ import {
   fillDetails,
   makeFixtures,
   next,
+  passPhoneGate,
   perSheetBadge,
   readyDesign,
   setSize,
@@ -44,6 +45,7 @@ test('AI design: idea → review → generate → accept → order', async ({ pa
   await expect(page.getByText(builder.ai.fixesTitle)).toBeVisible();
   await snap(page, info, 'ai-01-review');
   await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+  await passPhoneGate(page);
 
   // The result, then accept.
   const accept = page.getByRole('button', { name: builder.ai.accept, exact: true });
@@ -88,6 +90,7 @@ test('a shrunk AI design shows the text-size warning', async ({ page }) => {
   await page.locator('#ai-idea').fill('مقهي الورد');
   await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
   await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+  await passPhoneGate(page);
   await page.getByRole('button', { name: builder.ai.accept, exact: true }).click({ timeout: 60_000 });
 
   await expect(page.getByRole('heading', { level: 2, name: builder.size.title })).toBeVisible();
@@ -111,6 +114,7 @@ test('with a reference image, the accepted design survives a reload and is still
   await expect(page.getByRole('button', { name: builder.ai.removeRef })).toBeVisible();
   await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
   await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+  await passPhoneGate(page);
   await page.getByRole('button', { name: builder.ai.accept, exact: true }).click({ timeout: 60_000 });
   // The reference image went up once (it goes to /images/edits); nothing else.
   expect(uploads.length).toBeGreaterThan(0);
@@ -146,6 +150,7 @@ test('too much text: a warning, and the confirm button stays enabled', async ({ 
 
   // The customer goes on anyway: the design step shows the same warning beside the result.
   await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+  await passPhoneGate(page);
   const accept = page.getByRole('button', { name: builder.ai.accept, exact: true });
   await expect(accept).toBeVisible({ timeout: 60_000 });
   await expect(warning).toBeVisible();
@@ -215,6 +220,7 @@ test('after accepting an AI design, an own upload replaces it and is uploaded at
   await page.locator('#ai-idea').fill('مقهي الورد');
   await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
   await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+  await passPhoneGate(page);
   await page.getByRole('button', { name: builder.ai.accept, exact: true }).click({ timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 2, name: builder.size.title })).toBeVisible();
 
@@ -252,6 +258,7 @@ test.describe('a failed retry keeps the paid result', () => {
     await page.locator('#ai-idea').fill('مقهي الورد');
     await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
     await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+    await passPhoneGate(page);
     const accept = page.getByRole('button', { name: builder.ai.accept, exact: true });
     await expect(accept).toBeVisible({ timeout: 60_000 });
 
@@ -307,6 +314,7 @@ test.describe('page 1 rectangle after an accept', () => {
     await page.locator('#ai-idea').fill('مقهي الورد');
     await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
     await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+    await passPhoneGate(page);
     await page.getByRole('button', { name: builder.ai.accept, exact: true }).click({ timeout: 60_000 });
     await expect(page.getByRole('heading', { level: 2, name: builder.size.title })).toBeVisible();
     await expect(page.locator('#size-height')).toHaveValue('5');
@@ -339,6 +347,7 @@ test.describe('page 1 rectangle after an accept', () => {
     await page.locator('#ai-idea').fill('مقهي الورد');
     await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
     await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+    await passPhoneGate(page);
     await page.getByRole('button', { name: builder.ai.accept, exact: true }).click({ timeout: 60_000 });
     const sizeHeading = page.getByRole('heading', { level: 2, name: builder.size.title });
     await expect(sizeHeading).toBeVisible();
@@ -358,5 +367,138 @@ test.describe('page 1 rectangle after an accept', () => {
     }).toPass();
     await expect(page.locator('#size-width')).toHaveValue('5');
     await expect(page.locator('#size-height')).toHaveValue('5');
+  });
+});
+
+// Own IP: the block makes two counted generations (5 per IP per day).
+test.describe('the phone gate', () => {
+  test.use({ extraHTTPHeaders: fakeIpHeaders() });
+
+  test('opens over a blurred page after the first result, cannot be dismissed, and is asked once per device', async ({ page: first }) => {
+    let page = first;
+    const leadPosts: unknown[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && /\/api\/design\/lead/.test(r.url())) leadPosts.push(r.postDataJSON());
+    });
+
+    await page.goto('/');
+    await chooseShape(page, builder.shape.circle);
+    await setSize(page, '3');
+    await page.locator('#ai-idea').fill('مقهي الورد');
+    await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
+    await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(builder.phoneGate.title)).toBeVisible({ timeout: 60_000 });
+    // The page behind is blurred by the overlay.
+    const blur = await page.locator('[data-slot="dialog-overlay"]').evaluate((el) => getComputedStyle(el).backdropFilter);
+    expect(blur).toMatch(/blur/);
+    // The customer's picture is the protected preview: the note says so.
+    await expect(page.getByText(builder.ai.previewNote)).toBeVisible();
+
+    // Escape and a press on the backdrop do not close it.
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('[data-slot="dialog-close"]')).toHaveCount(0);
+
+    // An invalid phone shows the error and keeps the gate.
+    const phone = dialog.getByRole('textbox');
+    const submit = dialog.getByRole('button', { name: builder.phoneGate.button, exact: true });
+    await phone.fill('12345');
+    await submit.click();
+    await expect(dialog.getByText(builder.phoneGate.invalid)).toBeVisible();
+    await expect(dialog).toBeVisible();
+    // Focus goes back to the field (a phone keeps its keyboard open), and Enter in the field also submits.
+    await expect(phone).toBeFocused();
+    await phone.press('Enter');
+    await expect(phone).toBeFocused();
+    expect(leadPosts, 'an invalid phone is never sent').toEqual([]);
+
+    // A valid phone closes it and goes to the lead route once (submitted with the keyboard's Enter / Go key).
+    await phone.fill('0770 123 4567');
+    await phone.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    expect(leadPosts).toHaveLength(1);
+    expect((leadPosts[0] as { phone: string }).phone).toBe('9647701234567');
+    await expect(page.getByRole('button', { name: builder.ai.accept, exact: true })).toBeEnabled();
+
+    // The capture guard blurs the design while the window is in the background, and never leaves it blurred:
+    // focus or the next press on the page clears it.
+    const frame = page.locator('[data-protected]').first();
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(frame).toHaveClass(/blur-2xl/);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(frame).not.toHaveClass(/blur-2xl/);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await expect(frame).toHaveClass(/blur-2xl/);
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown')));
+    await expect(frame).not.toHaveClass(/blur-2xl/);
+
+    // A new tab on this device (same storage): the phone stays, the draft is dropped, and a new result does not ask again.
+    expect(await page.evaluate(() => window.localStorage.getItem('ub:lead:v1'))).toContain('9647701234567');
+    const context = page.context();
+    await page.close();
+    const fresh = await context.newPage();
+    await fresh.goto('/');
+    await fresh.evaluate(() => {
+      for (const k of Object.keys(window.localStorage)) if (k !== 'ub:lead:v1') window.localStorage.removeItem(k);
+      window.sessionStorage.clear();
+    });
+    await fresh.goto('/');
+    page = fresh;
+    await chooseShape(page, builder.shape.circle);
+    await setSize(page, '3');
+    await page.locator('#ai-idea').fill('مقهي الورد');
+    await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
+    await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+    await expect(page.getByRole('button', { name: builder.ai.accept, exact: true })).toBeEnabled({ timeout: 60_000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+// Own IP (one counted generation).
+test.describe('a protected AI design never uploads browser bytes', () => {
+  test.use({ extraHTTPHeaders: fakeIpHeaders() });
+
+  test('an unlocked size is stretched on the server and the order is made from the derived file', async ({ page }) => {
+    const uploads: string[] = [];
+    const stretches: unknown[] = [];
+    page.on('request', (r) => {
+      if (r.method() !== 'POST') return;
+      if (/\/api\/upload/.test(r.url())) uploads.push(r.url());
+      if (/\/api\/design\/stretch/.test(r.url())) stretches.push(r.postDataJSON());
+    });
+
+    await page.goto('/');
+    await chooseShape(page, builder.shape.rect);
+    await setSize(page, '5');
+    await page.locator('#size-height').fill('5');
+    await page.locator('#ai-idea').fill('مقهي الورد');
+    await page.getByRole('button', { name: builder.ai.generate, exact: true }).click();
+    await page.getByRole('button', { name: builder.ai.confirm, exact: true }).click();
+    await passPhoneGate(page);
+    await page.getByRole('button', { name: builder.ai.accept, exact: true }).click();
+
+    // Size step: open the ratio lock and type another shape of rectangle.
+    await expect(page.getByRole('heading', { level: 2, name: builder.size.title })).toBeVisible();
+    await page.getByRole('button', { name: builder.size.lockOn }).click();
+    await page.locator('#size-height').fill('3');
+    await expect(page.locator('#size-width')).toHaveValue('5');
+    await expect(async () => {
+      await next(page).click();
+      await expect(page.getByRole('heading', { level: 2, name: builder.quantity.title })).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    await chooseQuantity(page, 'plastic', 1050);
+    await next(page).click();
+    await fillDetails(page);
+    await page.getByRole('button', { name: builder.details.submit, exact: true }).click();
+    await page.waitForURL('**/order/success', { timeout: 60_000 });
+
+    expect(uploads, 'no browser bytes are uploaded for a protected design').toEqual([]);
+    expect(stretches).toHaveLength(1);
+    expect((stretches[0] as { widthUm: number; heightUm: number }).widthUm).toBe(50_000);
+    expect((stretches[0] as { widthUm: number; heightUm: number }).heightUm).toBe(30_000);
   });
 });

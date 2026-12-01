@@ -68,6 +68,15 @@ export interface PersistedForm extends FormFields {
   /** The lines printed on the accepted AI design (for the «الكتابة كثيرة» warning on the arrangement step after a reload). */
   aiLines?: string[];
   /**
+   * Written only as `true`: the accepted AI design is a customer's protected preview (a low-resolution, watermarked file;
+   * the print file stays on the server under `aiUploadId`). Absent in older drafts = a full file, as before.
+   */
+  aiProtected?: true;
+  /** Print-file pixels per preview pixel of a protected design (written with `aiProtected`). */
+  aiPxScale?: number;
+  /** The print file's exact alpha-trimmed box (custom shape, protected design only; written with `aiProtected`). */
+  aiPrintTrim?: { width: number; height: number };
+  /**
    * Multi-design orders only (written only while more than one design is in the order): designs 2..N.
    * Each file is kept in IndexedDB under 'design:<fileId>' (design 1 keeps 'design'). The sizes are the typed texts;
    * the size itself is derived again from the text and the decoded artwork after a reload.
@@ -239,12 +248,21 @@ export interface RestoredState {
   aiFileId?: string;
   aiSizeUm?: { w: number; h: number };
   aiLines?: string[];
+  /** Present (true) only when the saved form had a protected AI design. */
+  aiProtected?: true;
+  /** The saved preview-to-print factor, only when it is a usable number (finite, 1 or more). */
+  aiPxScale?: number;
+  /** The saved exact print-file trim box, only when both sides are usable integers. */
+  aiPrintTrim?: { width: number; height: number };
   /** Saved extra designs (2..N); present only when at least one saved entry is valid. */
   multi?: { extras: SavedExtra[] };
   /** Present (false) only when the saved form had the ratio lock open. */
   sizeLocked?: false;
   fields: FormFields;
 }
+
+/** The largest preview-to-print factor a saved draft may carry (a preview is at least 1/64 of the print file's width). */
+const MAX_PX_SCALE = 64;
 
 /** The longest size text an extra design may carry in the draft. */
 const SAVED_TEXT_MAX = 32;
@@ -306,6 +324,14 @@ export function restoredState(saved: Partial<PersistedForm>): RestoredState {
   if (Array.isArray(lines) && lines.length > 0 && lines.length <= AI_MAX_LINES && lines.every((l) => typeof l === 'string')) {
     r.aiLines = (lines as string[]).map((l) => l.slice(0, AI_LINE_MAX_CHARS));
   }
+  // A protected AI design: only an explicit true (older drafts have none); the factor must be a usable number.
+  if (saved.aiProtected === true) {
+    r.aiProtected = true;
+    const scale = saved.aiPxScale as unknown;
+    if (typeof scale === 'number' && Number.isFinite(scale) && scale >= 1 && scale <= MAX_PX_SCALE) r.aiPxScale = scale;
+    const trim = validPrintTrim(saved.aiPrintTrim);
+    if (trim) r.aiPrintTrim = trim;
+  }
   // Extra designs (multi-design orders only; single-design drafts have none).
   const extras = restoredExtras(saved.multi);
   if (extras) r.multi = { extras };
@@ -342,6 +368,37 @@ export function generateBlock(p: {
 
 // aiAcceptedSize lives in a pure module of src/lib (the admin sheet route uses it too); re-exported for the builder.
 export { aiAcceptedSize } from '@/lib/ai/accepted-size';
+
+/** The server's exact print-file trim box when it is two positive integers, else undefined (a draft or answer may carry junk). */
+export function validPrintTrim(v: unknown): { width: number; height: number } | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const { width, height } = v as { width?: unknown; height?: unknown };
+  const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 1_000_000;
+  return ok(width) && ok(height) ? { width, height } : undefined;
+}
+
+/**
+ * A protected preview as the print file it stands for: the decoded pixel size multiplied by `pxScale` (print-file pixels
+ * per preview pixel), so DPI, the accepted size and the ratio drift check behave exactly as with the full file.
+ * `trim` stays in preview-file coordinates on purpose: it describes a box of `file`, which is the preview. A scale of 1
+ * (or none) returns the source as it is.
+ *
+ * A custom shape is the exception: its box is the alpha-trimmed one, and the preview's own box is a few percent off on a
+ * thin object (the downscale spreads edge alpha by a pixel on each side, and `pxScale` doubles that). When the decoded
+ * source has such a trim and the server sent the print file's exact box (`printTrim`), that box is the size. A source
+ * with no trim (another shape, after a shape change) is the whole canvas and is scaled as usual.
+ */
+export function scaleDesignPx<T extends Pick<DesignSource, 'pxWidth' | 'pxHeight' | 'trim'>>(
+  source: T,
+  pxScale: number | undefined,
+  printTrim?: { width: number; height: number },
+): T {
+  if (pxScale === undefined || !Number.isFinite(pxScale) || pxScale <= 0) return source;
+  const exact = source.trim !== undefined ? validPrintTrim(printTrim) : undefined;
+  if (exact) return { ...source, pxWidth: exact.width, pxHeight: exact.height };
+  if (pxScale === 1) return source;
+  return { ...source, pxWidth: Math.max(1, Math.round(source.pxWidth * pxScale)), pxHeight: Math.max(1, Math.round(source.pxHeight * pxScale)) };
+}
 
 /** How far a size may stray from the design's width / height (rounding of a derived side) before it counts as another ratio. */
 const AI_RATIO_TOLERANCE = 0.02;

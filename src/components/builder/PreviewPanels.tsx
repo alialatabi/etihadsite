@@ -48,6 +48,8 @@ export function PreviewPanel({ b }: { b: BuilderApi }) {
   const { layout, design, spec } = b;
   const previewUrl = design?.previewUrl ?? null;
   const multi = b.multiActive;
+  // A customer AI design is only a watermarked preview in the browser: its sheet gets the capture guard.
+  const protect = b.aiProtected === true;
   const turnHint = multi ? (b.multiLayout && hasTurnedCells(b.multiLayout) ? builder.preview.mixedHint : null) : layout ? rotationHint(layout) : null;
   const marginHint = marginHintNodes(b);
   const marks = multi ? b.multiLayout?.marks : layout?.marks;
@@ -60,9 +62,9 @@ export function PreviewPanel({ b }: { b: BuilderApi }) {
         </div>
         <div className="mx-auto max-w-[320px]">
           {multi ? (
-            <MultiSheetPreview layout={b.multiLayout} previewUrls={b.previewUrls} />
+            <MultiSheetPreview layout={b.multiLayout} previewUrls={b.previewUrls} protect={protect} />
           ) : (
-            <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} stretch={b.stretch} />
+            <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} stretch={b.stretch} protect={protect} />
           )}
         </div>
         {multi ? (
@@ -93,6 +95,7 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
   const [cardVisible, setCardVisible] = useState(true);
   const cardRef = useRef<HTMLButtonElement>(null);
   const { layout, design, spec } = b;
+  const protect = b.aiProtected === true;
   const multi = b.multiActive;
   const mLayout = b.multiLayout;
   const ready = multi ? Boolean(mLayout) : Boolean(layout && spec);
@@ -120,9 +123,9 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
   // The sheet in one of its three sizes (the card, the pinned strip, the full-screen dialog).
   const sheet = (extra: { hideBadge?: boolean; className?: string } = {}) =>
     multi ? (
-      <MultiSheetPreview layout={mLayout} previewUrls={b.previewUrls} emptyText={emptyText} {...extra} />
+      <MultiSheetPreview layout={mLayout} previewUrls={b.previewUrls} emptyText={emptyText} protect={protect} {...extra} />
     ) : (
-      <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={emptyText} stretch={b.stretch} {...extra} />
+      <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={emptyText} stretch={b.stretch} protect={protect} {...extra} />
     );
   const sizes = multi ? (
     <MultiSizes b={b} />

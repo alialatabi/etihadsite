@@ -4,7 +4,7 @@ import { btn, field, Panel } from '@/components/admin/kit';
 import { admin } from '@/content/ar';
 import { shapeLabel } from '@/lib/order-text';
 import { cn } from '@/lib/utils';
-import type { DesignFilters } from './filters';
+import { phoneField, type DesignFilters } from './filters';
 
 const f = admin.designs.filters;
 
@@ -27,18 +27,34 @@ export function FilterBar({ values, staff }: { values: DesignFilters['echo']; st
       <form method="get" action="/admin/designs" role="search" aria-label={f.label} className="flex flex-col gap-4">
         {values.ip ? <input type="hidden" name="ip" value={values.ip} /> : null}
 
-        <label className="flex flex-col gap-1.5">
-          <span className={LABEL}>{f.search}</span>
-          <input
-            type="search"
-            name="q"
-            defaultValue={values.q}
-            maxLength={100}
-            placeholder={f.searchPlaceholder}
-            enterKeyHint="search"
-            className={CONTROL}
-          />
-        </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>{f.search}</span>
+            <input
+              type="search"
+              name="q"
+              defaultValue={values.q}
+              maxLength={100}
+              placeholder={f.searchPlaceholder}
+              enterKeyHint="search"
+              className={CONTROL}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1.5">
+            <span className={LABEL}>{f.phone}</span>
+            <input
+              type="tel"
+              name="phone"
+              dir="ltr"
+              defaultValue={phoneField(values.phone)}
+              maxLength={40}
+              inputMode="numeric"
+              autoComplete="off"
+              className={CONTROL}
+            />
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <label className="flex flex-col gap-1.5">

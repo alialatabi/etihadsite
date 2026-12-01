@@ -4,6 +4,7 @@ import { A4_UM } from '@/lib/units';
 import { CountLabel } from './labels';
 import { tagCls } from '@/components/collage';
 import { cn } from '@/lib/utils';
+import { ProtectedFrame } from './protect';
 import { placementRotated, placementSize } from '@/lib/layout';
 import type { LayoutResult } from '@/lib/types';
 
@@ -18,6 +19,8 @@ interface Props {
   emptyText?: string;
   /** The artwork is stretched (non-uniform) to fill each cell instead of cover-cropped: the size step's open lock. */
   stretch?: boolean;
+  /** A customer AI preview (watermarked, low resolution): no menu or drag, blurred while the window is not in front. Staff pages leave it off. */
+  protect?: boolean;
 }
 
 /**
@@ -28,13 +31,13 @@ interface Props {
  * Memoised: all four props are referentially stable between layouts, so typing in the
  * form or upload progress does not re-render the sheet.
  */
-export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, className, hideBadge, emptyText, stretch }: Props) {
+export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, className, hideBadge, emptyText, stretch, protect = false }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const artId = `art-${uid}`;
   const clipId = `clip-${uid}`;
 
-  return (
-    <div className={cn('relative', className)}>
+  const sheet = (
+    <div className={protect ? 'relative' : cn('relative', className)}>
       <svg
         viewBox={`0 0 ${A4_UM.widthUm} ${A4_UM.heightUm}`}
         className="block h-auto w-full bg-white shadow-paper"
@@ -91,6 +94,7 @@ export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, cla
       )}
     </div>
   );
+  return protect ? <ProtectedFrame className={className}>{sheet}</ProtectedFrame> : sheet;
 });
 
 function Cells({ layout, previewUrl, artId, clipId, stretch }: { layout: LayoutResult; previewUrl: string | null; artId: string; clipId: string; stretch?: boolean }) {

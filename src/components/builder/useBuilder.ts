@@ -7,6 +7,7 @@ import { nanoid } from 'nanoid';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { enabledMaterials, sheetsForStickers, validateStickers } from '@/lib/pricing';
 import { decodeDesign } from '@/lib/design/decode.client';
+import { formatPhoneLocal } from '@/lib/parse/phone';
 import {
   clearDraftExtraFile,
   clearDraftExtraFiles,
@@ -17,6 +18,7 @@ import {
   saveDraftFile,
 } from './draft-store';
 import { logClient } from './logClient';
+import { leadFromStorageEvent, loadLead, saveLead } from './lead-store';
 import {
   EMPTY_FIELDS,
   STEPS,
@@ -31,6 +33,7 @@ import {
   pdfPrefillUm,
   restoredState,
   saveDraft,
+  scaleDesignPx,
   shapeStepOk,
   stepStickers,
   stickersTextFor,
@@ -167,6 +170,18 @@ export function useBuilder(settings: ShopSettings) {
   const [aiSizeUm, setAiSizeUm] = useState<{ w: number; h: number } | null>(null);
   // The lines printed on the accepted AI design (saved with the draft: the arrangement step warns about too much text).
   const [aiLines, setAiLines] = useState<string[] | null>(null);
+  // The accepted AI design is a customer's protected preview (low resolution, watermarked): the print file stays on the
+  // server under aiUploadId, and `aiPxScale` turns the preview's pixels into the print file's.
+  const [aiProtected, setAiProtected] = useState(false);
+  const [aiPxScale, setAiPxScale] = useState<number | null>(null);
+  // A custom protected design: the print file's exact alpha-trimmed box (the preview's own box is a few percent off).
+  const [aiPrintTrim, setAiPrintTrim] = useState<{ width: number; height: number } | null>(null);
+  // The same, keyed to the File it belongs to (set synchronously, so a decode started in the same tick sees it): a
+  // re-decode of THAT file (shape change, reload) is scaled, a new pick is not.
+  const aiScaleRef = useRef<{ file: File; pxScale: number; printTrim?: { width: number; height: number } } | null>(null);
+  // This device's phone from the phone gate (964…). Read in the mount effect, never in render (no hydration mismatch).
+  const [lead, setLead] = useState<string | null>(null);
+  const leadRef = useRef<string | null>(null);
   // Several designs (upload mode only): the box, and designs 2..N. Design 1 stays in the scalar state above.
   // The mode is multi only while at least one extra exists (isMultiActive); with none everything behaves as single.
   const [multi, setMultiState] = useState(false);
@@ -243,6 +258,10 @@ export function useBuilder(settings: ShopSettings) {
     setAiFileId(null);
     setAiSizeUm(null);
     setAiLines(null);
+    setAiProtected(false);
+    setAiPxScale(null);
+    setAiPrintTrim(null);
+    aiScaleRef.current = null;
   }, []);
 
   /* ── size handling ── */
@@ -319,9 +338,29 @@ export function useBuilder(settings: ShopSettings) {
     async (
       file: File,
       forShape: Shape,
-      opts: { restore?: boolean; keepSize?: boolean; ai?: { uploadId: string; typed: SizeUm; lines: string[] } } = {},
+      opts: {
+        restore?: boolean;
+        keepSize?: boolean;
+        /** A restore of a protected design: the saved preview-to-print factor (the file is the preview). */
+        pxScale?: number;
+        printTrim?: { width: number; height: number };
+        ai?: { uploadId: string; typed: SizeUm; lines: string[]; protected?: true; pxScale?: number; printTrim?: { width: number; height: number } };
+      } = {},
     ): Promise<boolean> => {
       const token = ++decodeToken.current;
+      // The factor that turns this file's pixels into the print file's: only for the very file a protected accept (or
+      // the restore of one) named. Fixed now, before the await: a pick made meanwhile has another File object.
+      const known = aiScaleRef.current;
+      const pxScale: number | undefined = opts.ai
+        ? opts.ai.protected
+          ? (opts.ai.pxScale ?? 1)
+          : undefined
+        : (opts.pxScale ?? (known && known.file === file ? known.pxScale : undefined));
+      const printTrim = opts.ai
+        ? opts.ai.protected
+          ? opts.ai.printTrim
+          : undefined
+        : (opts.printTrim ?? (known && known.file === file ? known.printTrim : undefined));
       const previousFile = lastFile.current;
       lastFile.current = file;
       setDecoding(true);
@@ -355,13 +394,18 @@ export function useBuilder(settings: ShopSettings) {
         }
         setDesign(null);
         setDesignError(error);
+        // A protected design that no longer decodes (shape change, reload) is gone with its upload: nothing to order from.
+        if (pxScale !== undefined) clearAi();
         // A failed pick, or a stored file that no longer decodes: no design is left to keep.
         persistedFile.current = null;
         if (fileIdRef.current) void clearDraftFile(fileIdRef.current);
         changeFileId(null);
         return false;
       }
-      setDesign(source);
+      // A protected preview stands for the print file: its size is the print file's (DPI, ratio, accepted size).
+      const shown = scaleDesignPx(source, pxScale, printTrim);
+      if (pxScale !== undefined) aiScaleRef.current = { file, pxScale, ...(printTrim ? { printTrim } : {}) };
+      setDesign(shown);
       if (opts.restore) persistedFile.current = file;
       else if (persistedFile.current !== file) {
         persistedFile.current = file;
@@ -373,8 +417,12 @@ export function useBuilder(settings: ShopSettings) {
         // An accepted AI design: its upload is reused at submit while the design is this very file (fileId).
         // Only now (not before the decode): a failed accept keeps the old design, and with it the lock the customer set.
         setSizeLockedState(true); // a new design: the size follows its ratio again
-        const size = aiAcceptedSize(forShape, opts.ai.typed, source.pxWidth / source.pxHeight);
+        const size = aiAcceptedSize(forShape, opts.ai.typed, shown.pxWidth / shown.pxHeight);
         showSize(size, forShape);
+        setAiProtected(opts.ai.protected === true);
+        setAiPxScale(opts.ai.protected ? (pxScale ?? 1) : null);
+        setAiPrintTrim(opts.ai.protected && printTrim ? printTrim : null);
+        if (!opts.ai.protected) aiScaleRef.current = null;
         setAiUploadId(opts.ai.uploadId);
         setAiFileId(fileIdRef.current);
         setAiSizeUm({ w: size.widthUm, h: forShape === 'circle' ? size.widthUm : size.heightUm });
@@ -383,16 +431,16 @@ export function useBuilder(settings: ShopSettings) {
       }
       // A restore keeps the sizes the customer had typed; a fresh pick prefills them.
       if (opts.keepSize) return true;
-      const prefill = pdfPrefillUm(source, forShape);
+      const prefill = pdfPrefillUm(shown, forShape);
       if (prefill) {
         showSize(prefill, forShape);
       } else {
         const w = safeParseCm(widthText);
-        if (w) applySizeFromWidth(w, forShape, source.pxWidth / source.pxHeight);
+        if (w) applySizeFromWidth(w, forShape, shown.pxWidth / shown.pxHeight);
       }
       return true;
     },
-    [settings.maxUploadBytes, widthText, applySizeFromWidth, showSize, changeFileId],
+    [settings.maxUploadBytes, widthText, applySizeFromWidth, showSize, changeFileId, clearAi],
   );
 
   /* ── extra designs (2..N): the same decoder, one slot each ── */
@@ -515,6 +563,13 @@ export function useBuilder(settings: ShopSettings) {
       if (r.aiFileId !== undefined) setAiFileId(r.aiFileId);
       if (r.aiSizeUm !== undefined) setAiSizeUm(r.aiSizeUm);
       if (r.aiLines !== undefined) setAiLines(r.aiLines);
+      // A protected AI design only counts while the saved file is the accepted one (the same id test as seedUploadId).
+      const restoredProtected = r.aiProtected === true && r.aiFileId !== undefined && r.aiFileId === r.fileId;
+      if (restoredProtected) {
+        setAiProtected(true);
+        setAiPxScale(r.aiPxScale ?? 1);
+        setAiPrintTrim(r.aiPrintTrim ?? null);
+      }
       if (r.sizeLocked === false) setSizeLockedState(false); // the lock stays open: the saved texts come back as typed
       setFields(r.fields);
       setPendingStep(r.step ?? 0);
@@ -542,7 +597,9 @@ export function useBuilder(settings: ShopSettings) {
         void loadDraftFile().then(async (stored) => {
           if (cancelled || restoreCancelled.current) return;
           let back = false;
-          if (stored && stored.id === wantedId) back = await loadDesign(stored.file, forShape, { restore: true, keepSize });
+          if (stored && stored.id === wantedId) {
+            back = await loadDesign(stored.file, forShape, { restore: true, keepSize, ...(restoredProtected ? { pxScale: r.aiPxScale ?? 1, ...(r.aiPrintTrim ? { printTrim: r.aiPrintTrim } : {}) } : {}) });
+          }
           else changeFileId(null);
           if (cancelled || restoreCancelled.current) return; // the customer started something else meanwhile
           if (savedExtrasList) {
@@ -568,6 +625,40 @@ export function useBuilder(settings: ShopSettings) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once; the restore must not repeat when `settings` or the texts change
   }, []);
 
+  // The phone this device gave at the phone gate: prefills the checkout phone when it is still empty. After the restore
+  // effect above, so its functional update lands after the restore's setFields and never overwrites a restored phone.
+  useEffect(() => {
+    const stored = loadLead();
+    if (!stored) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time read of the stored lead after hydration */
+    leadRef.current = stored;
+    setLead(stored);
+    setFields((f) => (f.phone.trim() ? f : { ...f, phone: formatPhoneLocal(stored) }));
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  // "Once per device": a phone given in ANOTHER tab (the storage event fires in the other tabs only) closes this tab's
+  // gate too, instead of asking again at its next AI result. Also read again when the tab is shown, for a browser that
+  // does not deliver the event to a background tab.
+  useEffect(() => {
+    const adopt = (phone: string | null) => {
+      if (!phone || leadRef.current === phone) return;
+      leadRef.current = phone;
+      setLead(phone);
+      setFields((f) => (f.phone.trim() ? f : { ...f, phone: formatPhoneLocal(phone) }));
+    };
+    const onStorage = (e: StorageEvent) => adopt(leadFromStorageEvent(e));
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && leadRef.current === null) adopt(loadLead());
+    };
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   // While a restore is pending the saved values are already in state: do not overwrite the saved step with 0.
   useEffect(() => {
     if (!hydrated || !shape || pendingStep !== null) return;
@@ -587,13 +678,15 @@ export function useBuilder(settings: ShopSettings) {
       ...(aiFileId ? { aiFileId } : {}),
       ...(aiSizeUm ? { aiSizeUm } : {}),
       ...(aiLines && aiLines.length > 0 ? { aiLines } : {}),
+      // Only a protected AI design adds these keys: every other draft is saved exactly as before.
+      ...(aiProtected ? { aiProtected: true as const, ...(aiPxScale ? { aiPxScale } : {}), ...(aiPrintTrim ? { aiPrintTrim } : {}) } : {}),
       // Only an open lock adds this key: a locked draft is saved exactly as before.
       ...(sizeLocked ? {} : { sizeLocked: false as const }),
       ...fields,
       // Only a multi-design order adds this key: a single-design draft is saved exactly as before.
       ...(multiActive ? { multi: { extras: savedExtras(extras) } } : {}),
     });
-  }, [hydrated, pendingStep, shape, corners, widthText, heightText, sizeUm, materialChoice, typedStickers, fields, step, fileId, mode, idea, aiUploadId, aiFileId, aiSizeUm, aiLines, sizeLocked, multiActive, extras]);
+  }, [hydrated, pendingStep, shape, corners, widthText, heightText, sizeUm, materialChoice, typedStickers, fields, step, fileId, mode, idea, aiUploadId, aiFileId, aiSizeUm, aiLines, aiProtected, aiPxScale, aiPrintTrim, sizeLocked, multiActive, extras]);
 
   const setShape = useCallback(
     (next: Shape) => {
@@ -601,7 +694,10 @@ export function useBuilder(settings: ShopSettings) {
       cancelRestore();
       const prev = shape;
       setShapeState(next);
-      clearAi(); // the accepted AI design was made for the other shape
+      // The accepted AI design was made for the other shape. A PROTECTED one keeps its upload (the print file) and its
+      // factor: the file in the builder is only a preview, so without the upload id nothing could ever be ordered from it
+      // (and the preview must never be uploaded as the print file). The server decodes the real file for the new shape.
+      if (!aiScaleRef.current) clearAi();
       setSizeLockedState(true); // a new shape starts locked again
       const w = safeParseCm(widthText);
       const h = safeParseCm(heightText);
@@ -923,12 +1019,21 @@ export function useBuilder(settings: ShopSettings) {
    * arrangement. Refused when the shape changed since the image was made (a circle PNG is no custom die-cut).
    */
   const acceptAi = useCallback(
-    async (file: File, uploadId: string, madeFor: { shape: Shape; widthUm: number; heightUm: number }, lines: string[]) => {
+    async (
+      file: File,
+      uploadId: string,
+      madeFor: { shape: Shape; widthUm: number; heightUm: number },
+      lines: string[],
+      /** A customer's result: `file` is the protected preview and `pxScale` turns its pixels into the print file's. */
+      prot?: { protected: true; pxScale: number; printTrim?: { width: number; height: number } },
+    ) => {
       if (!shape || shape !== madeFor.shape) return false;
       cancelRestore();
       setMode('ai');
       leaveMulti(); // a site-made design is one design: an AI order never carries extras
-      const ok = await loadDesign(file, shape, { ai: { uploadId, typed: { widthUm: madeFor.widthUm, heightUm: madeFor.heightUm }, lines } });
+      const ok = await loadDesign(file, shape, {
+        ai: { uploadId, typed: { widthUm: madeFor.widthUm, heightUm: madeFor.heightUm }, lines, ...(prot ? { protected: true as const, pxScale: prot.pxScale, ...(prot.printTrim ? { printTrim: prot.printTrim } : {}) } : {}) },
+      });
       if (ok) setStep(sizeStep);
       return ok;
     },
@@ -954,6 +1059,18 @@ export function useBuilder(settings: ShopSettings) {
     setMode('ai');
     leaveMulti();
   }, [leaveMulti]);
+
+  /* ── the phone gate's lead (this device's phone) ── */
+  /** The phone this device gave at the gate (964…), for the generate request; read from a ref so it is never stale. */
+  const leadPhone = useCallback((): string | undefined => leadRef.current ?? loadLead() ?? undefined, []);
+  /** The gate was passed: keep the phone on this device and prefill the checkout phone when it is still empty. */
+  const rememberLead = useCallback((e164: string): void => {
+    const phone = saveLead(e164);
+    if (!phone) return;
+    leadRef.current = phone;
+    setLead(phone);
+    setFields((f) => (f.phone.trim() ? f : { ...f, phone: formatPhoneLocal(phone) }));
+  }, []);
 
   /* ── customer ── */
   const setField = useCallback((key: keyof FormFields, value: string) => setFields((f) => ({ ...f, [key]: value })), []);
@@ -992,6 +1109,14 @@ export function useBuilder(settings: ShopSettings) {
     aiFileId,
     aiSizeUm,
     aiLines,
+    /** The accepted AI design is a protected preview (the print file stays on the server). */
+    aiProtected,
+    /** Print-file pixels per preview pixel of a protected design (null otherwise). */
+    aiPxScale,
+    /** This device gave its phone at the gate: the gate stays closed. False until the stored lead is read on mount. */
+    hasLead: lead !== null,
+    leadPhone,
+    rememberLead,
     freeRect,
     /** The size step's ratio lock is closed (default): the other side follows the design's ratio. */
     sizeLocked,

@@ -90,6 +90,10 @@ const SCALED = {
   staffLogin: { limit: 10, windowMs: 15 * 60 * 1000 },
   brief: { limit: 30, windowMs: HOUR },
   generate: { limit: 15, windowMs: HOUR },
+  // Phone gate: the lead record is cheap and the dialog may be retried, so generous. 20 per 10 minutes per address.
+  lead: { limit: 20, windowMs: 10 * 60 * 1000 },
+  // Server-side stretch of a protected design (one sharp pass over a stored PNG): 30 per hour per address.
+  stretch: { limit: 30, windowMs: HOUR },
 } as const;
 type ScaledName = keyof typeof SCALED;
 const scaled = (name: ScaledName, k: number) =>
@@ -109,7 +113,7 @@ const STAFF = {
 } as const;
 const staffLimiter = (name: keyof typeof STAFF) => createRateLimiter(STAFF[name]);
 // Added after the first limiter set (2026-11-21): a set that survived a dev hot reload gets them without resetting the others.
-const BACKFILLED = ['brief', 'generate', 'commit', 'trackIp', 'staffLogin'] as const satisfies readonly ScaledName[];
+const BACKFILLED = ['brief', 'generate', 'commit', 'trackIp', 'staffLogin', 'lead', 'stretch'] as const satisfies readonly ScaledName[];
 type Limiters = {
   upload: RateLimiter;
   /** POST /api/upload/direct/commit: kept apart from `upload`, so the start and the commit of one real upload do not use two hits of the same allowance. */
@@ -124,6 +128,10 @@ type Limiters = {
   brief: RateLimiter;
   /** POST /api/design/generate: every attempt counts (never refunded), before refs and the stored reservation. */
   generate: RateLimiter;
+  /** POST /api/design/lead (phone gate): per IP, generous, so a retried dialog never traps a customer. */
+  lead: RateLimiter;
+  /** POST /api/design/stretch: per IP. */
+  stretch: RateLimiter;
   /** POST /api/team/design/brief, keyed by the staff account. */
   staffBrief: RateLimiter;
   /** POST /api/team/design/generate, keyed by the staff account (every attempt counts, like `generate`). */
@@ -161,6 +169,8 @@ export function limiters(): Limiters {
       staffLogin: scaled('staffLogin', k),
       brief: scaled('brief', k),
       generate: scaled('generate', k),
+      lead: scaled('lead', k),
+      stretch: scaled('stretch', k),
       track: prevTrack ?? trackLimiter(),
       staffBrief: g.__epLimiters?.staffBrief ?? staffLimiter('staffBrief'),
       staffGenerate: g.__epLimiters?.staffGenerate ?? staffLimiter('staffGenerate'),

@@ -1,11 +1,13 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { DESIGN_DELETE_MIN_AGE_MS } from '@/config/defaults';
 import { requireAdmin } from '@/lib/auth/guard';
 import { getStorage } from '@/lib/storage';
 import { ID_RE, uploadMetaPath, uploadPath } from '@/lib/storage/paths';
+import { phonesHref } from './phones-params';
 import { IP_KEY_RE } from './summary';
 
 /** 64 hex = the keyed hash of an IP. '' (a site-only usage row) is rejected on purpose. */
@@ -18,6 +20,7 @@ export async function blockIpAction(formData: FormData): Promise<void> {
   if (!parsed.success) return;
   await getStorage().aiBlock?.(parsed.data.ipKey, parsed.data.ip);
   revalidatePath('/admin/designs');
+  revalidatePath('/admin/designs/phones');
 }
 
 export async function unblockIpAction(formData: FormData): Promise<void> {
@@ -26,6 +29,44 @@ export async function unblockIpAction(formData: FormData): Promise<void> {
   if (!parsed.success) return;
   await getStorage().aiUnblock?.(parsed.data.ipKey);
   revalidatePath('/admin/designs');
+  revalidatePath('/admin/designs/phones');
+}
+
+/** A normalised customer phone: 964 + 10 digits (the same shape the database checks). */
+const phoneSchema = z.object({ phone: z.string().regex(/^964[0-9]{10}$/) });
+
+/**
+ * Blocks or unblocks one phone (never its IPs). The phones page stays the same page: a bad phone, a storage
+ * without the phone tables (migration not applied) or a storage error comes back as `?error=…` for a notice.
+ * The phone is never logged. `q` is the page's search, kept so the list does not jump back to all numbers.
+ */
+async function setPhoneBlocked(formData: FormData, blocked: boolean): Promise<void> {
+  await requireAdmin();
+  const q = formData.get('q');
+  const search = typeof q === 'string' ? q : '';
+  const parsed = phoneSchema.safeParse({ phone: formData.get('phone') });
+  if (!parsed.success) redirect(phonesHref(search, 'invalid'));
+
+  const storage = getStorage();
+  if (!storage.aiSetLeadBlocked) redirect(phonesHref(search, 'notReady'));
+  let ok = true;
+  try {
+    await storage.aiSetLeadBlocked(parsed.data.phone, blocked);
+  } catch {
+    ok = false; // no detail on purpose: the error text of a storage call can carry the phone
+  }
+  if (!ok) redirect(phonesHref(search, 'failed'));
+  revalidatePath('/admin/designs/phones');
+  revalidatePath('/admin/designs');
+  redirect(phonesHref(search));
+}
+
+export async function blockPhoneAction(formData: FormData): Promise<void> {
+  await setPhoneBlocked(formData, true);
+}
+
+export async function unblockPhoneAction(formData: FormData): Promise<void> {
+  await setPhoneBlocked(formData, false);
 }
 
 const uploadIdSchema = z.string().regex(ID_RE);

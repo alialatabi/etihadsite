@@ -11,6 +11,7 @@ import type {
   UploadResponse,
 } from '@/lib/types';
 import type { OrderOk } from './logic';
+import type { StretchIdResult } from './orderApi';
 
 export interface SubmitInput {
   design: DesignSource;
@@ -32,7 +33,21 @@ export interface SubmitInput {
    * uploaded INSTEAD of `design.file`, which stays the original (it identifies the order, see attemptFingerprint).
    * Absent (the default) = the file itself is uploaded and the request is exactly what it was.
    */
-  stretch?: { widthUm: number; heightUm: number; prepare: () => Promise<File> };
+  stretch?: {
+    widthUm: number;
+    heightUm: number;
+    prepare: () => Promise<File>;
+    /**
+     * A protected design stretches on the server (the browser has only a preview): makes the stretched upload from the
+     * stored print file and answers its id. Absent on a protected design = it cannot be stretched, the order stops.
+     */
+    prepareProtected?: () => Promise<StretchIdResult>;
+  };
+  /**
+   * The design is a customer's protected AI preview: NO browser file may ever be uploaded for it (the print file is the
+   * accepted AI upload, or the server-stretched one). Any path that would upload `design.file` stops with design_expired.
+   */
+  protectedAi?: true;
   /** Upload id of the accepted AI design when it is stretched (the stretched file has another upload id): the server marks that generation ordered. */
   aiUploadId?: string;
 }
@@ -67,7 +82,7 @@ export interface AttemptContext {
 export type FlowResult =
   | { kind: 'ok'; response: OrderOk }
   /** A problem the customer can fix (message is Arabic). */
-  | { kind: 'error'; code: OrderError | 'upload_error'; message: string }
+  | { kind: 'error'; code: OrderError | 'upload_error' | 'design_expired'; message: string }
   /** Network / server failure: offer the WhatsApp fallback. */
   | { kind: 'degraded'; reason: string; /** The thrown value, when there was one (for error reporting; never stored or sent to the API). */ error?: unknown };
 
@@ -110,6 +125,25 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
       return null;
     };
 
+    // A protected design whose print file is gone (or never was known here): the customer makes a new design. Nothing is uploaded.
+    const expired = (): FlowResult => ({ kind: 'error', code: 'design_expired', message: builder.ai.errors.design_expired });
+
+    // A protected, stretched design: the server makes the stretched upload from the stored print file (no file leaves the browser).
+    const makeProtectedStretch = async (): Promise<FlowResult | null> => {
+      const prepare = input.stretch?.prepareProtected;
+      if (!prepare) return expired();
+      deps.onPhase('uploading');
+      const made = await prepare();
+      if (!made.ok) {
+        if (made.error === 'upload_missing') return expired();
+        if (made.error === 'rate_limited') return { kind: 'error', code: 'rate_limited', message: common.errors.rateLimited };
+        return { kind: 'degraded', reason: `stretch:${made.error}` };
+      }
+      ctx.uploadId = made.uploadId;
+      deps.remember?.(ctx); // a retry after a reload sends this same upload id (the server replays an order only for it)
+      return null;
+    };
+
     const body = (): OrderRequest => ({
       orderId: ctx.orderId,
       uploadId: ctx.uploadId as string,
@@ -127,14 +161,31 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
     if (!ctx.uploadId) {
       // A stretched file is drawn for this size only: marked like the rasterised JPG so a changed size never reuses it.
       if (input.stretch) ctx.rastered = true;
-      const failed = await doUpload(await fileToSend());
-      if (failed) return failed;
+      if (input.protectedAi) {
+        // Never `design.file`: it is only the preview.
+        if (!input.stretch) return expired();
+        const failed = await makeProtectedStretch();
+        if (failed) return failed;
+      } else {
+        const failed = await doUpload(await fileToSend());
+        if (failed) return failed;
+      }
     }
 
     deps.onPhase('processing');
     let res = await deps.postOrder(body());
 
-    if (!res.ok && res.error === 'upload_missing' && ctx.seeded) {
+    if (!res.ok && res.error === 'upload_missing' && input.protectedAi) {
+      // The stored upload is gone. Only a server-stretched copy can be made again (once), from the original; otherwise the design expired.
+      if (!input.stretch?.prepareProtected || !input.aiUploadId || ctx.uploadId === input.aiUploadId) return expired();
+      ctx.uploadId = undefined;
+      ctx.rastered = true;
+      const failed = await makeProtectedStretch();
+      if (failed) return failed;
+      deps.onPhase('processing');
+      res = await deps.postOrder(body());
+      if (!res.ok && res.error === 'upload_missing') return expired();
+    } else if (!res.ok && res.error === 'upload_missing' && ctx.seeded) {
       // The AI design's (or an earlier attempt's) upload is gone (purged): send the design file itself, once.
       ctx.seeded = false;
       ctx.rastered = Boolean(input.stretch);
@@ -145,7 +196,7 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
       res = await deps.postOrder(body());
     }
 
-    if (!res.ok && res.error === 'needs_raster' && !ctx.rastered && input.design.kind === 'pdf') {
+    if (!res.ok && res.error === 'needs_raster' && !ctx.rastered && input.design.kind === 'pdf' && !input.protectedAi) {
       ctx.rastered = true;
       let blob = await deps.rasterise(input.design.file, deps.targetDpi, input.spec);
       // A very detailed page at the pixel cap can still be over the upload limit: render once more
@@ -163,6 +214,8 @@ export async function submitOrderFlow(input: SubmitInput, ctx: AttemptContext, d
 
     if (res.ok) return { kind: 'ok', response: res };
     if (res.error === 'server_error') return { kind: 'degraded', reason: 'order:server_error' };
+    // The order route's guard (a protected design only prints from its own upload): not in OrderError, which the contract does not list.
+    if ((res.error as string) === 'design_expired') return expired();
     const message =
       res.error === 'invalid_quantity' ? builder.quantity.errors.invalid_quantity : (order.errors[res.error] ?? res.message ?? common.errors.generic);
     return { kind: 'error', code: res.error, message };

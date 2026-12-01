@@ -45,6 +45,19 @@ export async function upload(page: Page, file: string) {
   await page.locator('#design-file').setInputFiles(file);
 }
 
+/**
+ * The phone gate that covers the first AI result on a device with no stored lead: it cannot be closed, so the
+ * customer types a phone and presses «استكمال التصميم». Waits for the result, fills the gate, waits until it is gone.
+ * (The page behind a modal dialog is inert, so call this before touching the accept/retry buttons.)
+ */
+export async function passPhoneGate(page: Page, phone = '07701234567') {
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(builder.phoneGate.title)).toBeVisible({ timeout: 60_000 });
+  await dialog.getByRole('textbox').fill(phone);
+  await dialog.getByRole('button', { name: builder.phoneGate.button, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 /** Quantity step: pick a material and type a STICKER count (the site rounds it up to whole sheets). */
 export async function chooseQuantity(page: Page, material: 'paper' | 'plastic', stickers: number) {
   // The radio input is visually hidden (sr-only) inside its card label — click the card like a user.

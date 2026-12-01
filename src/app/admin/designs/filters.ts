@@ -5,6 +5,7 @@
  */
 import { SHOP_TIME_ZONE } from '@/config/defaults';
 import { normaliseDigits } from '@/lib/parse/digits';
+import { formatPhoneLocal, normalisePhone } from '@/lib/parse/phone';
 import type { AiGenerationFilter, OrderRecord, Shape } from '@/lib/types';
 import { IP_KEY_RE, pageFromParam } from './summary';
 
@@ -32,6 +33,8 @@ export interface DesignFilters {
     from: string;
     to: string;
     ip: string;
+    /** The normalised customer phone (964…) of the `?phone=` filter, or ''. */
+    phone: string;
   };
   /** What storage understands, WITHOUT `search` (the page adds it after matching orders). */
   filter: AiGenerationFilter;
@@ -109,8 +112,13 @@ export function parseDesignFilters(sp: Raw): DesignFilters {
   const ipRaw = first(sp.ip);
   const ipKey = ipRaw && IP_KEY_RE.test(ipRaw) ? ipRaw : undefined;
 
+  // The phone filter takes any way of writing a number (0770…, +964…, Arabic digits); only a whole valid number counts.
+  const phoneRaw = first(sp.phone);
+  const phone = (phoneRaw ? normalisePhone(phoneRaw.slice(0, 40)) : null) ?? '';
+
   const filter: AiGenerationFilter = {};
   if (ipKey) filter.ipKey = ipKey;
+  if (phone) filter.phone = phone;
   if (status) filter.ordered = status === 'ordered';
   if (maker === 'customer') filter.maker = 'customer';
   else if (maker === 'staff') filter.maker = 'staff';
@@ -120,7 +128,7 @@ export function parseDesignFilters(sp: Raw): DesignFilters {
   if (until) filter.until = until;
 
   return {
-    echo: { q, status, maker, shape, from, to, ip: ipKey ?? '' },
+    echo: { q, status, maker, shape, from, to, ip: ipKey ?? '', phone },
     filter,
     page: pageFromParam(first(sp.page)),
     active: q !== '' || Object.keys(filter).length > 0,
@@ -137,9 +145,13 @@ export function filterQuery(f: DesignFilters['echo'], page = 1): string {
   if (f.from) p.set('from', f.from);
   if (f.to) p.set('to', f.to);
   if (f.ip) p.set('ip', f.ip);
+  if (f.phone) p.set('phone', f.phone);
   if (page > 1) p.set('page', String(page));
   return p.toString();
 }
+
+/** A normalised phone (964…) as the admin reads it ("0770 123 4567"); '' stays ''. */
+export const phoneField = (phone: string): string => (phone ? formatPhoneLocal(phone) : '');
 
 /**
  * The digits of a phone search without the country prefix: "0770 123", "+964 770 123" and

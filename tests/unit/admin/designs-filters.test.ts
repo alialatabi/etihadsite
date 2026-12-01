@@ -5,6 +5,7 @@ import {
   MAX_QUERY_LENGTH,
   MAX_SEARCH_ORDER_IDS,
   parseDesignFilters,
+  phoneField,
   phoneSearchDigits,
   shopDayEndIso,
   shopDayStartIso,
@@ -38,7 +39,7 @@ describe('parseDesignFilters', () => {
     expect(r.filter).toEqual({});
     expect(r.active).toBe(false);
     expect(r.page).toBe(1);
-    expect(r.echo).toEqual({ q: '', status: '', maker: '', shape: '', from: '', to: '', ip: '' });
+    expect(r.echo).toEqual({ q: '', status: '', maker: '', shape: '', from: '', to: '', ip: '', phone: '' });
   });
 
   it('maps every valid value to the storage filter', () => {
@@ -194,5 +195,44 @@ describe('matchOrderIds', () => {
     const withDigits = [order('o9', 'محل 24', '9647701111111', 'EP-261109-AAAA', '2026-11-09T10:00:00Z')];
     expect(matchOrderIds('٢٤', withDigits).ids).toEqual(['o9']);
     expect(matchOrderIds('محل ٢٤', withDigits).ids).toEqual(['o9']);
+  });
+});
+
+describe('phone filter', () => {
+  it('takes any way of writing a valid number and echoes the normalised one', () => {
+    for (const raw of ['07701234567', '+964 770 123 4567', '009647701234567', '٠٧٧٠١٢٣٤٥٦٧', '9647701234567']) {
+      const r = parseDesignFilters({ phone: raw });
+      expect(r.echo.phone).toBe('9647701234567');
+      expect(r.filter).toEqual({ phone: '9647701234567' });
+      expect(r.active).toBe(true);
+    }
+  });
+
+  it('drops a partial or invalid number, and an empty one', () => {
+    for (const raw of ['0770', 'abc', '', '12345678901234567890', '08701234567']) {
+      const r = parseDesignFilters({ phone: raw });
+      expect(r.echo.phone).toBe('');
+      expect(r.filter).toEqual({});
+      expect(r.active).toBe(false);
+    }
+  });
+
+  it('uses the first value of a repeated param and survives a huge value', () => {
+    expect(parseDesignFilters({ phone: ['07701234567', '07709999999'] }).echo.phone).toBe('9647701234567');
+    expect(parseDesignFilters({ phone: '0'.repeat(10_000) }).echo.phone).toBe('');
+  });
+
+  it('is part of the query string and round-trips', () => {
+    const { echo } = parseDesignFilters({ phone: '07701234567', status: 'unordered' });
+    expect(filterQuery(echo)).toBe('status=unordered&phone=9647701234567');
+    expect(filterQuery(echo, 3)).toBe('status=unordered&phone=9647701234567&page=3');
+    const again = parseDesignFilters(Object.fromEntries(new URLSearchParams(filterQuery(echo))));
+    expect(again.echo).toEqual(echo);
+    expect(again.filter).toEqual({ ordered: false, phone: '9647701234567' });
+  });
+
+  it('phoneField shows the local format', () => {
+    expect(phoneField('9647701234567')).toBe('0770 123 4567');
+    expect(phoneField('')).toBe('');
   });
 });

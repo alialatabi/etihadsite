@@ -4,7 +4,7 @@ import { AI_MAX_REFS } from '@/lib/ai/config';
 import { cleanLine, stripUnprintable } from '@/lib/ai/sanitize';
 import { textCapacity } from '@/lib/ai/text-capacity';
 import type { Corners, LayoutSettings, QualitySettings, Shape } from '@/lib/types';
-import { aiAcceptedSize, dpiFor, dpiStatus, type DpiStatus } from '../logic';
+import { aiAcceptedSize, dpiFor, dpiStatus, validPrintTrim, type DpiStatus } from '../logic';
 import { maxWidthAtAspect } from '../safe';
 import type { BriefError, ClientError, GenerateError } from './api';
 
@@ -31,12 +31,80 @@ export function addRefs(current: File[], picked: File[], maxBytes: number): { fi
   return { files, rejected: picked.length - (files.length - current.length) };
 }
 
-/** The generated PNG (base64 from the route) as the File the builder decodes, previews and keeps in the draft. */
-export function pngFileFromBase64(b64: string): File {
+/** The bytes of a base64 string (what `atob` gives, one byte per char). Throws on text that is not base64. */
+export function bytesFromBase64(b64: string): Uint8Array {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], 'ai-design.png', { type: 'image/png' });
+  return bytes;
+}
+
+/** The generated PNG (base64 from the route) as the File the builder decodes, previews and keeps in the draft. */
+export function pngFileFromBase64(b64: string): File {
+  return new File([bytesFromBase64(b64) as BlobPart], 'ai-design.png', { type: 'image/png' });
+}
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/**
+ * The pixel size of a PNG, read from its IHDR chunk (bytes 16..23, big-endian) without decoding it.
+ * null when the bytes are not a PNG or carry a zero / absurd size.
+ */
+export function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.length < 24) return null;
+  for (let i = 0; i < PNG_SIGNATURE.length; i++) if (bytes[i] !== PNG_SIGNATURE[i]) return null;
+  // The first chunk must be IHDR (length 13, type 'IHDR').
+  if (bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 || bytes[15] !== 0x52) return null;
+  const be = (o: number) => ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
+  const width = be(16);
+  const height = be(20);
+  if (width < 1 || height < 1 || width > 0x7fffffff || height > 0x7fffffff) return null;
+  return { width, height };
+}
+
+/**
+ * A customer's protected preview (base64 PNG from the route) as a File, with the factor that turns its pixels into the
+ * pixels of the stored print file (`fullPxWidth` / the preview's own width, read from the PNG header). Throws when the
+ * preview is not a readable PNG or the factor is not usable: the caller shows the generic error.
+ */
+export function protectedPreviewFromBase64(b64: string, fullPxWidth: number): { file: File; pxScale: number } {
+  const bytes = bytesFromBase64(b64);
+  const size = pngSize(bytes);
+  if (!size) throw new Error('preview is not a PNG');
+  const pxScale = fullPxWidth / size.width;
+  if (!Number.isFinite(pxScale) || pxScale <= 0) throw new Error('preview scale');
+  return { file: new File([bytes as BlobPart], 'ai-design.png', { type: 'image/png' }), pxScale };
+}
+
+/**
+ * The picture of a successful generate answer, decided by the answer alone (the same hook serves the customer builder and
+ * the staff page). A customer's answer (`protected`, or a preview with no print file) gives the preview and the factor to
+ * the print file's pixels, and is NEVER read as the print file; a staff answer gives its full PNG. Throws when the answer
+ * has no usable picture (an old tab after the deploy, a damaged preview): the caller shows the generic error.
+ */
+export function generatedPicture(res: {
+  protected?: true;
+  png?: string;
+  preview?: string;
+  pxWidth: number;
+  printTrim?: { width: number; height: number };
+}): { file: File; pxScale?: number; printTrim?: { width: number; height: number } } {
+  if (res.protected || (!res.png && res.preview)) {
+    if (!res.preview) throw new Error('protected answer without a preview');
+    const picture = protectedPreviewFromBase64(res.preview, res.pxWidth);
+    const printTrim = validPrintTrim(res.printTrim);
+    return printTrim ? { ...picture, printTrim } : picture;
+  }
+  if (res.png) return { file: pngFileFromBase64(res.png) };
+  throw new Error('answer without a picture');
+}
+
+/**
+ * The phone gate is open: an AI result is on screen and this device has not given a phone yet. The dialog cannot be
+ * closed while this is true. (`resultShown`: the design step shows the result, see `resultShown()` above.)
+ */
+export function phoneGateOpen(p: { resultShown: boolean; hasLead: boolean }): boolean {
+  return p.resultShown && !p.hasLead;
 }
 
 /** Errors that mean the site cannot design for this customer now: the idea field gives way to a notice. */
