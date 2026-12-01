@@ -29,11 +29,10 @@ const MESSAGES: Record<Exclude<TelegramResendState['status'], 'idle' | 'sent'>, 
   not_found: c.telegramNotFound,
 };
 
-const compact = 'h-11 w-full px-1.5 text-[14px]';
-
 /**
- * Telegram cell for an order that has NOT reached Telegram: download the print PDF, or send
- * it now. `pdfPurged` (older than the retention) hides both: the file is gone.
+ * Telegram block of an order card for an order that has NOT reached Telegram: why, and a button to send
+ * the print PDF now. `pdfPurged` (older than the retention) replaces the button with a note: the file is
+ * gone. The card has its own «تنزيل ورقة A4», so there is no second download here.
  */
 export function TelegramCell({
   orderId,
@@ -58,21 +57,18 @@ export function TelegramCell({
 
   const message = state.status === 'idle' || state.status === 'sent' ? null : MESSAGES[state.status];
   return (
-    <div className={cn('flex flex-col gap-2 whitespace-normal', !sent && 'w-[7rem]')}>
+    <div className="flex w-full flex-col gap-2 whitespace-normal">
       {sent ? (
         <TelegramSentMark markRef={markRef} />
       ) : (
         <>
-          <span className="text-[14px] leading-[1.4] text-ink-muted">{reason}</span>
+          <span className="text-[14px] leading-[1.4] text-ink-soft">{reason}</span>
           {pdfPurged ? (
             <span className="text-[14px] leading-[1.4] text-brand-ink">{c.telegramFileMissing}</span>
           ) : (
             <form action={action} className="flex flex-col gap-2">
               <input type="hidden" name="orderId" value={orderId} />
-              <a href={`/api/admin/files/${orderId}/pdf`} download className={cn(btn.outline, compact)}>
-                {c.telegramDownload}
-              </a>
-              <button type="submit" disabled={pending} className={cn(btn.ink, compact)}>
+              <button type="submit" disabled={pending} className={cn(btn.ink, 'w-full')}>
                 {pending ? c.telegramSending : c.telegramResend}
               </button>
             </form>

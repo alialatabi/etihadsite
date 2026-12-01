@@ -18,13 +18,13 @@ type PdfDocument = Awaited<ReturnType<PdfjsModule['getDocument']>['promise']>;
 /** One PDF is fetched + rasterised at a time across the whole page (the orders list can hold hundreds). */
 const renderQueue = createSerialQueue();
 
-/** Start loading a thumbnail when its box is within this distance of the viewport. */
+/** Start loading a card preview when its box is within this distance of the viewport. */
 const NEAR_VIEWPORT = '300px';
 
 /**
  * Draws page 1 of an order's stored sheet PDF (GET /api/admin/files/<orderId>/pdf) onto a canvas.
  * The URL is fetched per render and never cached: on cloud storage it redirects to a 60 s signed link.
- * `thumb` waits until it is near the viewport; `large` starts at once. Never throws: failure shows a short message.
+ * `card` waits until it is near the viewport; `large` starts at once. Never throws: failure shows a short message.
  */
 export function SheetPdfPreview({
   orderId,
@@ -138,7 +138,7 @@ export function SheetPdfPreview({
   const state = done && done.orderId === orderId ? (done.ok ? 'ready' : 'error') : 'loading';
   const baseLabel = fill(admin.preview.label, { no: displayNo });
   const label = state === 'error' ? `${baseLabel} - ${admin.preview.error}` : baseLabel;
-  const small = variant === 'thumb';
+  const card = variant === 'card';
 
   return (
     <div
@@ -149,7 +149,7 @@ export function SheetPdfPreview({
       style={{ aspectRatio: `${SHEET_ASPECT.width} / ${SHEET_ASPECT.height}` }}
       className={cn(
         'relative w-full overflow-hidden bg-white',
-        small ? 'max-w-24 rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
+        card ? 'mx-auto max-w-[280px] rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
         className,
       )}
     >
@@ -162,11 +162,11 @@ export function SheetPdfPreview({
         <div
           className={cn(
             'absolute inset-0 flex items-center justify-center p-2 text-center font-sans text-ink-muted',
-            small ? 'text-sm leading-tight' : 'text-sm',
+            'text-sm',
             state === 'loading' && 'animate-pulse bg-ground',
           )}
         >
-          {state === 'error' ? admin.preview.error : small ? <span className="sr-only">{admin.preview.loading}</span> : admin.preview.loading}
+          {state === 'error' ? admin.preview.error : admin.preview.loading}
         </div>
       ) : null}
     </div>

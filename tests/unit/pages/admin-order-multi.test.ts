@@ -63,6 +63,17 @@ describe('admin order list', () => {
     orders = [single('jpeg')];
     expect(renderToStaticMarkup(await OrdersPage())).toContain('3 × 3 سم');
   });
+
+  it('a multi card has one download per design and no single-design link; a single card the old one', async () => {
+    orders = [multi];
+    const m = renderToStaticMarkup(await OrdersPage());
+    for (const n of [1, 2, 3]) expect(m).toContain(`/api/admin/files/order-multi-000001/design-${n}`);
+    expect(m).not.toContain('/api/admin/files/order-multi-000001/design"');
+    orders = [single('png')];
+    const s = renderToStaticMarkup(await OrdersPage());
+    expect(s).toContain('/api/admin/files/order-single-00001/design"');
+    expect(s).not.toContain('design-1');
+  });
 });
 
 describe('admin order detail', () => {

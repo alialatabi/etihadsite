@@ -69,12 +69,13 @@ describe('admin orders list Telegram column', () => {
     expect(out).not.toContain(admin.orders.telegramDownload);
   });
 
-  it('not sent: download link to the PDF and the send button', async () => {
+  it('not sent: the send button; the PDF link is the card download button, not a second one in the Telegram block', async () => {
     orders = [withTelegram(2, 'failed', new Date().toISOString())];
     const out = await html();
-    expect(out).toContain(admin.orders.telegramDownload);
+    expect(out).not.toContain(admin.orders.telegramDownload);
+    expect(out).toContain(admin.orders.downloadPdf);
     expect(out).toContain(admin.orders.telegramResend);
-    expect(out).toContain(`/api/admin/files/${orders[0]?.orderId}/pdf`);
+    expect(out.split(`/api/admin/files/${orders[0]?.orderId}/pdf`)).toHaveLength(2);
     expect(out).toContain(admin.orders.telegramFailed);
   });
 

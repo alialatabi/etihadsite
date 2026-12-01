@@ -1,5 +1,6 @@
 import { test, expect, snap, newestOrder, ADMIN_PASSWORD, withLock } from './helpers';
 import { admin, common, order } from '../../src/content/ar';
+import { whatsapp } from '../../src/content/ar/whatsapp';
 
 // Needs at least one order in data-e2e (created by order-flow.spec.ts). That file sorts AFTER this one
 // alphabetically, so on a clean data dir run `pnpm e2e order-flow` first (or run the suite twice).
@@ -25,7 +26,47 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   await expect(page.getByRole('link', { name: displayNo })).toBeVisible();
   await snap(page, info, 'admin-orders');
 
+  // The list is cards: every action of the order is in its card. Exactly one link carries the order number.
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: displayNo }) });
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('link', { name: displayNo })).toHaveCount(1);
+  await expect(card.getByRole('link', { name: admin.orders.downloadPdf })).toBeVisible();
+  await expect(card.getByRole('link', { name: admin.orders.downloadDesign })).toBeVisible();
+
+  // Status from the card: stays on the list, the select follows the saved value, survives a reload, then is put back.
+  const was = json.status as string;
+  const to = was === 'done' ? 'cancelled' : 'done';
+  const cardStatus = () => card.getByLabel(admin.detail.status, { exact: true });
+  const changeFromCard = async (value: string) => {
+    await cardStatus().selectOption(value);
+    await card.getByRole('button', { name: admin.orders.changeStatus }).click();
+    await expect(card.getByText(whatsapp.statusSaved)).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/?$/);
+    await expect(cardStatus()).toHaveValue(value);
+    await expect(card.getByRole('button', { name: admin.orders.changeStatus })).toBeDisabled();
+  };
+  await changeFromCard(to);
+  await page.reload();
+  await expect(cardStatus()).toHaveValue(to);
+  await changeFromCard(was);
+
+  // WhatsApp dialog: the chat without a message is always offered, and focus returns to the button on close.
+  // (Only the links are checked: a click would leave for wa.me.)
+  const send = card.getByRole('button', { name: whatsapp.send });
+  await send.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(whatsapp.dialog.title)).toBeVisible();
+  const bare = dialog.getByRole('link', { name: whatsapp.dialog.noMessage });
+  await expect(bare).toHaveAttribute('href', `https://wa.me/${json.customer.phone}`);
+  await expect(bare).toHaveAttribute('target', '_blank');
+  await expect(bare).toHaveAttribute('rel', /noopener/);
+  await dialog.getByRole('button', { name: whatsapp.dialog.close }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(send).toBeFocused();
+
   await page.getByRole('link', { name: displayNo }).click();
+  // A card's heading holds the same number, so wait for the order page itself before looking for its heading.
+  await expect(page).toHaveURL(/\/admin\/orders\/[^/]+$/);
   await expect(page.getByRole('heading', { name: displayNo })).toBeVisible();
   await snap(page, info, 'admin-detail');
 
@@ -82,5 +123,29 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   for (const id of marginIds) await page.locator(id).fill('3');
   await save();
   for (const id of marginIds) await expect(page.locator(id)).toHaveValue('3');
+
+  // WhatsApp messages: write one in settings, then pick it in the dialog of the order card, then delete it.
+  const msgName = 'e2e-ترحيب';
+  await page.goto('/admin/settings');
+  const panel = page.locator('#whatsapp-messages');
+  await panel.getByRole('button', { name: whatsapp.add }).click();
+  await panel.getByLabel(whatsapp.name).last().fill(msgName);
+  await panel.getByLabel(whatsapp.text).last().fill(`طلبك ${whatsapp.tokens.orderNo}`);
+  await save();
+  await page.goto('/admin');
+  const listCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: displayNo }) });
+  await listCard.getByRole('button', { name: whatsapp.send }).click();
+  const pick = page.getByRole('dialog').getByRole('link', { name: new RegExp(msgName) });
+  const waUrl = new URL(String(await pick.getAttribute('href')));
+  expect(`${waUrl.origin}${waUrl.pathname}`).toBe(`https://wa.me/${json.customer.phone}`);
+  expect(waUrl.searchParams.get('text')).toContain(displayNo);
+  await expect(pick).toHaveAttribute('target', '_blank');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/admin/settings');
+  await page.locator('#whatsapp-messages').getByRole('button', { name: new RegExp(whatsapp.remove) }).last().click();
+  await save();
+  // Gone from the stored list (others the owner or an earlier run saved are not ours to judge).
+  await expect(page.locator('#whatsapp-messages input[name="whatsappMessages"]')).not.toHaveValue(new RegExp(msgName));
   });
 });

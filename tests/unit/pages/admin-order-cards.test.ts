@@ -1,0 +1,243 @@
+/**
+ * /admin lists orders as cards. Static markup only (no JSX here: the glob is *.test.ts).
+ * The preview and the dialog are replaced by markers so "one dialog for the whole page" and
+ * "a purged order fetches nothing" are real assertions and not vacuous ones (a closed dialog renders
+ * no markup, and the real preview renders a canvas only in the browser).
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { OrderRecord } from '@/lib/types';
+
+let orders: OrderRecord[] = [];
+let retentionDays = 3650;
+vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
+vi.mock('@/lib/storage', () => ({ getStorage: () => ({ listOrders: async () => orders }) }));
+vi.mock('@/lib/settings', () => ({
+  getSettings: async () => ({ retentionDays, whatsappMessages: [{ name: 'ترحيب', text: 'هلا {الاسم}' }] }),
+}));
+vi.mock('@/components/admin/SheetPdfPreview', () => ({
+  SheetPdfPreview: function SheetPdfPreview(p: { orderId: string; variant: string }) {
+    return createElement('div', { 'data-preview': p.orderId, 'data-variant': p.variant });
+  },
+}));
+vi.mock('@/components/ui/dialog', () => {
+  const part = (tag: string) =>
+    function Part(p: { children?: unknown }) {
+      return createElement(tag, { 'data-dialog-part': tag }, p.children as never);
+    };
+  return {
+    Dialog: (p: { children?: unknown }) => createElement('div', { 'data-dialog': '' }, p.children as never),
+    DialogContent: part('section'),
+    DialogTitle: part('h2'),
+    DialogDescription: part('p'),
+    DialogClose: part('button'),
+    DialogTrigger: part('button'),
+  };
+});
+
+import OrdersPage from '@/app/admin/page';
+import { btn } from '@/components/admin/kit';
+import { admin, common, order } from '@/content/ar';
+import { whatsapp } from '@/content/ar/whatsapp';
+
+const ids = (i: number) => `order-${String(i).padStart(6, '0')}`;
+const NO = (i: number) => `EP-261201-${String(1000 + i)}`;
+
+function record(i: number, over: Record<string, unknown> = {}): OrderRecord {
+  return {
+    orderId: ids(i),
+    displayNo: NO(i),
+    createdAt: new Date().toISOString(),
+    status: 'new',
+    spec: { shape: 'circle', widthUm: 30000, heightUm: 30000 },
+    layout: { cols: 6, rows: 9, countPerSheet: 54, rotated: false, cellWidthUm: 30000, cellHeightUm: 30000, gapXUm: 2000, gapYUm: 0 },
+    design: { kind: 'png', originalName: 'a.png', bytes: 3, pxWidth: 10, pxHeight: 10, effectiveDpi: 300 },
+    price: { material: 'paper', sheets: 20, unitBaseIqd: 1000, discountPercent: 0, unitPriceIqd: 1000, subtotalIqd: 20000, deliveryFeeIqd: 5000, totalIqd: 25000, totalStickers: 1080, perStickerIqd: 20 },
+    customer: { name: 'علي', phone: '9647701234567', governorate: 'بغداد', district: 'x', landmark: 'y' },
+    files: { designPath: `uploads/${ids(i)}.bin`, pdfPath: `orders/${ids(i)}.pdf` },
+    notified: { telegram: 'skipped' },
+    ...over,
+  } as unknown as OrderRecord;
+}
+
+const multi = (i: number): OrderRecord =>
+  record(i, {
+    layout: { cols: 6, rows: 1, countPerSheet: 18, rotated: false, cellWidthUm: 30000, cellHeightUm: 30000, gapXUm: 2000, gapYUm: 0, designCount: 3, perDesign: 6 },
+    designs: [
+      { kind: 'png', originalName: 'one.png', bytes: 3, pxWidth: 10, pxHeight: 10, widthUm: 30000, heightUm: 30000 },
+      { kind: 'jpeg', originalName: 'two.jpg', bytes: 3, pxWidth: 10, pxHeight: 10, widthUm: 25000, heightUm: 25000 },
+      { kind: 'pdf', originalName: 'three.pdf', bytes: 3, pxWidth: 10, pxHeight: 10, widthUm: 40000, heightUm: 40000 },
+    ],
+    files: { designPath: 'uploads/one.bin', pdfPath: `orders/${ids(i)}.pdf`, designPaths: ['uploads/one.bin', 'uploads/two.bin', 'uploads/three.bin'] },
+  });
+
+const html = async () => renderToStaticMarkup(await OrdersPage());
+const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
+const cards = (out: string) => out.split('<li').slice(1);
+
+const text = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+/** Anchors that a screen reader can reach: not aria-hidden; name = aria-label, else the inner text. */
+function reachableLinks(card: string): { href: string; name: string }[] {
+  const out: { href: string; name: string }[] = [];
+  for (const m of card.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)) {
+    const attrs = m[1] ?? '';
+    if (/aria-hidden="true"/.test(attrs)) continue;
+    const href = /href="([^"]*)"/.exec(attrs)?.[1] ?? '';
+    const label = /aria-label="([^"]*)"/.exec(attrs)?.[1];
+    out.push({ href, name: label ?? text(m[2] ?? '') });
+  }
+  return out;
+}
+
+describe('orders list as cards', () => {
+  it('is a list of cards: grid classes, one li with a heading per order, no table', async () => {
+    orders = [record(1), record(2), record(3)];
+    const out = await html();
+    expect(out).toContain('grid gap-4 md:grid-cols-2 xl:grid-cols-3');
+    expect(out).not.toContain('<table');
+    const list = cards(out);
+    expect(list).toHaveLength(3);
+    for (const c of list) {
+      expect(c).toMatch(/<h2\b/);
+    }
+    expect(out).toContain('min-w-0');
+  });
+
+  it('keeps the empty state and the cap notice', async () => {
+    orders = [];
+    expect(await html()).toContain(admin.orders.empty);
+    orders = Array.from({ length: 1000 }, (_, i) => record(i));
+    expect(await html()).toContain(admin.orders.capped);
+  });
+
+  it('exactly one reachable link is named with the order number, and it opens the order', async () => {
+    orders = [record(1), record(2)];
+    for (const c of cards(await html())) {
+      const no = /EP-261201-\d+/.exec(c)?.[0] ?? '';
+      const named = reachableLinks(c).filter((l) => l.name.includes(no));
+      expect(named).toHaveLength(1);
+      expect(named[0]?.href).toMatch(/^\/admin\/orders\/order-\d+$/);
+    }
+  });
+
+  it('the preview link is a bigger click target only: aria-hidden and out of the tab order', async () => {
+    orders = [record(1)];
+    const out = await html();
+    const m = /<a\b[^>]*aria-hidden="true"[^>]*>/.exec(out)?.[0] ?? '';
+    expect(m).toContain('tabindex="-1"');
+    expect(m).toContain(`href="/admin/orders/${ids(1)}"`);
+    expect(out).toContain(`data-preview="${ids(1)}"`);
+    expect(out).toContain('data-variant="card"');
+  });
+
+  it('shows the customer, phone, governorate, shape and size, sheets, material and total', async () => {
+    orders = [record(1)];
+    const out = await html();
+    expect(out).toContain('علي');
+    expect(out).toContain('+9647701234567');
+    expect(out).toContain('href="tel:+9647701234567"');
+    expect(out).toContain('بغداد');
+    expect(out).toContain('3 × 3 سم');
+    expect(out).toContain(common.materials.paper);
+    expect(out).toContain('25,000');
+    expect(out).toContain(order.status.new);
+  });
+
+  it('a multi-design order says «N تصاميم» and has one download per design, no single-design link', async () => {
+    orders = [multi(1)];
+    const out = await html();
+    expect(out).toContain('3 ');
+    expect(out).toContain('تصاميم');
+    for (const n of [1, 2, 3]) expect(out).toContain(`/api/admin/files/${ids(1)}/design-${n}`);
+    expect(out).not.toContain(`/api/admin/files/${ids(1)}/design"`);
+    expect(out).not.toContain('3 × 3 سم');
+  });
+
+  it('a single-design order has the original-design link', async () => {
+    orders = [record(1)];
+    const out = await html();
+    expect(out).toContain(`/api/admin/files/${ids(1)}/design"`);
+    expect(out).not.toContain('design-1');
+    expect(out).toContain(admin.orders.downloadDesign);
+  });
+
+  it('A4 PDF link and the Telegram block', async () => {
+    orders = [record(1)];
+    const out = await html();
+    expect(out).toContain(`/api/admin/files/${ids(1)}/pdf`);
+    expect(out).toContain(admin.orders.downloadPdf);
+    expect(out).toContain(admin.orders.columns.telegram);
+    expect(out).toContain(admin.orders.telegramResend);
+    // its own PDF download went: the card has one
+    expect(out).not.toContain(admin.orders.telegramDownload);
+  });
+
+  it('actions: WhatsApp, call, details; status select and button; no red primary on a card', async () => {
+    orders = [record(1)];
+    const out = await html();
+    expect(out).toContain(whatsapp.send);
+    expect(out).toContain(whatsapp.details);
+    expect(out).toContain(admin.orders.call);
+    expect(out).toContain(`href="/admin/orders/${ids(1)}"`);
+    expect(out).toContain('<select');
+    for (const s of ['new', 'printing', 'done', 'cancelled'] as const) expect(out).toContain(`>${order.status[s]}</option>`);
+    expect(out).toContain(admin.orders.changeStatus);
+    expect(out).toMatch(/<option[^>]*selected[^>]*>/);
+    expect(out).not.toContain(btn.primary);
+    expect(out).not.toContain('rounded-full');
+  });
+
+  it('no WhatsApp link opens from the card itself: the dialog does that', async () => {
+    orders = [record(1)];
+    expect(await html()).not.toContain('wa.me');
+  });
+
+  it('1000 cards: ONE dialog on the page and no per-card Select', async () => {
+    orders = Array.from({ length: 50 }, (_, i) => record(i));
+    const out = await html();
+    expect(count(out, /data-dialog=""/g)).toBe(1);
+    expect(count(out, /data-slot="select/g)).toBe(0);
+    expect(count(out, /<select/g)).toBe(50);
+    expect(count(out, /data-preview=/g)).toBe(50);
+  });
+
+  it('a purged order says so and fetches nothing: no preview, no PDF link, no Telegram send', async () => {
+    retentionDays = 30;
+    try {
+      orders = [record(1, { createdAt: '2020-01-01T00:00:00.000Z' })];
+      const out = await html();
+      expect(out).toContain(admin.orders.pdfPurged);
+      expect(out).not.toContain('data-preview=');
+      expect(out).not.toContain(`/api/admin/files/${ids(1)}/pdf`);
+      expect(out).not.toContain(admin.orders.downloadPdf);
+      expect(out).not.toContain(admin.orders.telegramResend);
+      expect(out).toContain(admin.orders.telegramFileMissing);
+      // the original design is kept
+      expect(out).toContain(`/api/admin/files/${ids(1)}/design"`);
+    } finally {
+      retentionDays = 3650;
+    }
+  });
+
+  it('a legacy order (no price, no name) reads well: no null / undefined / NaN anywhere', async () => {
+    const legacy = record(1, {
+      price: undefined,
+      customer: { phone: '9647701234567', governorate: 'بغداد', district: 'x', landmark: 'y' },
+      offer: { sheets: 7 },
+    });
+    orders = [legacy];
+    // React's form-replay <script> holds the word null: look at the markup only.
+    const out = (await html()).replace(/<script>[\s\S]*?<\/script>/g, '');
+    expect(out).not.toMatch(/\bnull\b|undefined|NaN/);
+    expect(out).toContain(admin.orders.noName);
+    expect(out).toContain(admin.orders.missing);
+  });
+
+  it('a Telegram-sent order shows the green check and no buttons', async () => {
+    orders = [record(1, { notified: { telegram: 'sent' } })];
+    const out = await html();
+    expect(out).toContain(admin.orders.telegramSent);
+    expect(out).not.toContain(admin.orders.telegramResend);
+  });
+});

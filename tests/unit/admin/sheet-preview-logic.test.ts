@@ -17,9 +17,9 @@ describe('clampDpr / previewCanvasWidth', () => {
     expect(clampDpr(1.5)).toBe(1.5);
     expect(clampDpr(3)).toBe(2);
   });
-  it('sizes thumb and large canvases', () => {
-    expect(previewCanvasWidth('thumb', 1)).toBe(120);
-    expect(previewCanvasWidth('thumb', 3)).toBe(240);
+  it('sizes card and large canvases', () => {
+    expect(previewCanvasWidth('card', 1)).toBe(280);
+    expect(previewCanvasWidth('card', 3)).toBe(560);
     expect(previewCanvasWidth('large', 2)).toBe(1600);
   });
 });
