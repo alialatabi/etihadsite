@@ -4,6 +4,7 @@ import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, btn, field } from '@/components/admin/kit';
 import { PendingSubmit } from '@/components/admin/PendingSubmit';
+import { cardCls } from '@/components/curves';
 import { admin, common } from '@/content/ar';
 import { requireAdmin } from '@/lib/auth/guard';
 import { formatPhoneLocal, whatsappUrl } from '@/lib/parse/phone';
@@ -115,7 +116,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
       ) : (
         <ul className="flex flex-col gap-4">
           {leads.map((lead) => (
-            <li key={lead.phone} className="flex flex-col gap-4 rounded-[2px] bg-white p-4 shadow-paper sm:p-5">
+            <li key={lead.phone} className={cn(cardCls('white', 'sm'), 'flex flex-col gap-4')}>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Ltr className="text-[18px] font-bold text-ink">{formatPhoneLocal(lead.phone)}</Ltr>
                 {lead.blocked ? <Pill tone="warn">{p.blockedBadge}</Pill> : <Pill>{p.activeBadge}</Pill>}
@@ -140,7 +141,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
                 {lead.ips.length === 0 ? (
                   <p className="text-[15px] text-ink-muted">{p.noIps}</p>
                 ) : (
-                  <ul className="divide-y divide-line rounded-[2px] shadow-[inset_0_0_0_1px_rgb(18_31_52/0.12)]">
+                  <ul className="divide-y divide-line rounded-md ring-1 ring-line">
                     {lead.ips.map((ip) => (
                       <li key={ip.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                         <Ltr className="text-[16px] font-bold text-ink">{ip.ip || ip.ipKey.slice(0, 8)}</Ltr>

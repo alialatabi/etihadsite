@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Check, MessageCircle, Minus, Plus } from 'lucide-react';
 import { builder, common } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
-import { MarkerCircle, Tag, fieldCls } from '@/components/collage';
+import { Card, Chip, PriceTag, btnCls, cardCls, chipCls, choiceCls, fieldCls, typeCls, iconBtnCls, whatsappCls } from '@/components/curves';
 import { Money } from '@/components/Money';
 import { fillLtr } from '@/components/fill-ltr';
 import { Input } from '@/components/ui/input';
@@ -21,8 +21,8 @@ function MaterialPicker({ b }: { b: BuilderApi }) {
   const { pricesPublished } = b.settings;
   return (
     <fieldset>
-      <legend className="mb-2 text-[15px] font-bold text-ink">{builder.quantity.materialLabel}</legend>
-      <div className="grid grid-cols-2 gap-3">
+      <legend className={cn(fieldCls.label, 'mb-2')}>{builder.quantity.materialLabel}</legend>
+      <div className="grid grid-cols-2 gap-4">
         {b.materials.map((m) => {
           const selected = b.material === m;
           const base = b.settings.pricing.materials[m].pricePerSheetIqd;
@@ -38,15 +38,15 @@ function MaterialPicker({ b }: { b: BuilderApi }) {
               />
               <span
                 className={cn(
-                  'flex min-h-24 flex-col justify-between gap-2 rounded-[2px] border-2 bg-white p-4 text-start shadow-paper transition-colors peer-focus-visible:outline-solid peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink',
-                  selected ? 'border-ink' : 'border-ink/20 hover:border-ink/40',
+                  choiceCls(selected),
+                  'flex min-h-24 flex-col justify-between gap-2 text-start peer-focus-visible:outline-solid peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink',
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-lg font-bold text-ink">{common.materials[m]}</span>
                   <span
                     aria-hidden
-                    className={cn('flex size-6 items-center justify-center rounded-[50%]', selected ? 'bg-ink text-paper' : 'border border-ink/40')}
+                    className={cn('flex size-6 items-center justify-center rounded-[50%]', selected ? 'bg-ink text-white' : 'border border-input')}
                   >
                     {selected && <Check className="size-4" />}
                   </span>
@@ -83,11 +83,10 @@ function StickersInput({ b }: { b: BuilderApi }) {
     ? fillLtr(builder.quantity.errors[b.quantityError], { min: <CountLabel n={minS} />, max: <CountLabel n={maxS} /> })
     : null;
 
-  const stepBtn =
-    'flex size-12 shrink-0 items-center justify-center rounded-[2px] border border-ink/30 bg-white text-ink transition-colors hover:bg-news focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-40';
+  const stepBtn = cn(iconBtnCls(), 'shrink-0');
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Label htmlFor="stickers-input" className={fieldCls.label}>{builder.quantity.stickersLabel}</Label>
       <div className="flex items-center gap-2">
         <button type="button" className={stepBtn} aria-label={builder.quantity.decrease} disabled={atMin} onClick={() => b.stepSheet(-1)}>
@@ -103,7 +102,7 @@ function StickersInput({ b }: { b: BuilderApi }) {
           onChange={(e) => b.setStickersText(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'stickers-error' : 'stickers-hint'}
-          className={cn(fieldCls.input, 'h-12 flex-1 text-center text-lg font-bold md:text-lg')}
+          className={cn(fieldCls.input, 'flex-1 text-center text-lg font-bold md:text-lg')}
         />
         <button type="button" className={stepBtn} aria-label={builder.quantity.increase} disabled={atMax} onClick={() => b.stepSheet(1)}>
           <Plus className="size-5" aria-hidden />
@@ -120,14 +119,11 @@ function StickersInput({ b }: { b: BuilderApi }) {
                 type="button"
                 onClick={() => b.setStickers(n)}
                 aria-pressed={b.stickers === n}
-                className={cn(
-                  'flex min-h-11 min-w-14 flex-col items-center justify-center gap-0.5 rounded-[2px] border px-4 py-1 text-sm font-bold transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
-                  b.stickers === n ? 'border-ink bg-ink text-paper' : 'border-ink/30 bg-white text-ink hover:bg-news',
-                )}
+                className={cn(btnCls(b.stickers === n ? 'ink' : 'outline'), b.stickers === n && 'border border-transparent', 'h-auto min-h-11 min-w-14 flex-col gap-0.5 px-4 py-1 text-sm font-bold')}
               >
                 <Ltr>{formatCount(n)}</Ltr>
                 {percent > 0 && (
-                  <span className="rounded-[2px] bg-discount px-1.5 text-[11px] font-bold leading-4 text-discount-foreground">
+                  <span className="text-xs font-medium leading-4">
                     {builder.quantity.discountWord} <Ltr>{percent}%</Ltr>
                   </span>
                 )}
@@ -159,7 +155,7 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
   const currentSheets = b.sheets ?? 0;
   const maxS = maxStickers(cps, b.settings.pricing);
   return (
-    <div className="space-y-3 rounded-[2px] bg-news p-3">
+    <Card tone="muted" size="sm" className="space-y-4 p-4 md:p-4">
       <p className="text-base font-bold text-ink">{builder.quantity.discountTitle}</p>
       <ul className={cn('grid gap-2', tiers.length <= 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4')}>
         {tiers.map((t) => {
@@ -170,15 +166,15 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
               key={t.minSheets}
               aria-current={on ? 'true' : undefined}
               className={cn(
-                'relative flex flex-col items-center gap-0.5 rounded-[2px] border px-2 py-3 text-center transition-colors',
-                on
-                  ? 'border-discount-foreground/40 bg-discount text-discount-foreground shadow-sm'
-                  : passed
-                    ? 'border-discount bg-white text-ink'
-                    : 'border-dashed border-ink/30 bg-white text-ink-muted',
+                'relative flex flex-col items-center gap-0.5 rounded-xl px-2 pb-3 pt-7 text-center transition-colors',
+                on ? 'bg-white text-ink shadow-card ring-2 ring-ink' : passed ? 'bg-white text-ink ring-1 ring-line' : 'text-ink-muted ring-1 ring-line',
               )}
             >
-              {on && <Check className="absolute end-1.5 top-1.5 size-4" aria-hidden />}
+              {on && (
+                <span aria-hidden className="absolute end-2 top-2 flex size-5 items-center justify-center rounded-[50%] bg-ink text-white">
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+              )}
               <span className="text-2xl font-bold leading-none">
                 <Ltr>{t.percent}%</Ltr>
               </span>
@@ -186,7 +182,7 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
               <span className="mt-1 text-xs font-bold">
                 <Ltr>{formatCount(t.minSheets * cps)}+</Ltr> {count(t.minSheets * cps, common.plural.sticker)}
               </span>
-              <span className={cn('text-[11px]', on ? 'text-discount-foreground' : 'text-ink-muted')}>
+              <span className="text-xs">
                 (<Ltr>{t.minSheets}</Ltr> {count(t.minSheets, common.plural.sheet)})
               </span>
             </li>
@@ -197,7 +193,7 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
         <button
           type="button"
           onClick={() => b.setStickers(b.stickers! + nudge.add)}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[2px] bg-discount px-4 py-2 text-sm font-bold text-discount-foreground transition-colors hover:bg-discount/85 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+          className={cn(btnCls('outline'), 'h-auto min-h-11 w-full whitespace-normal py-2 text-sm')}
         >
           <Plus className="size-4 shrink-0" aria-hidden />
           <span>
@@ -205,7 +201,7 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
           </span>
         </button>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -220,22 +216,22 @@ function ResultBlock({ b }: { b: BuilderApi }) {
     <section id="qty-result" aria-live="polite" className="space-y-2">
       {discount > 0 && (
         <div className="flex justify-center">
-          <Tag tone="discount">
+          <Chip tone="lime">
             {builder.quantity.discountWord} <Ltr>{discount}%</Ltr>
-          </Tag>
+          </Chip>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="grid-paper flex flex-col items-center gap-1 rounded-[2px] bg-white px-2 py-4 text-center shadow-paper">
+      <div className="grid grid-cols-2 gap-4">
+        <div className={cn(cardCls('muted', 'sm'), 'flex flex-col items-center gap-1 px-2 py-4 text-center md:px-2 md:py-4')}>
           <span className="text-sm text-ink-muted">{builder.quantity.receive}</span>
-          <span className="font-lalezar text-[40px] font-normal leading-tight text-brand">
+          <span className={cn(typeCls.stat, 'tabular-nums')}>
             {received !== null ? <Ltr>{formatCount(received)}</Ltr> : dash}
           </span>
           <span className="min-h-5 text-sm font-medium">{received !== null ? count(received, common.plural.sticker) : null}</span>
         </div>
-        <div className="grid-paper flex flex-col items-center gap-1 rounded-[2px] bg-white px-2 py-4 text-center shadow-paper">
+        <div className={cn(cardCls('muted', 'sm'), 'flex flex-col items-center gap-1 px-2 py-4 text-center md:px-2 md:py-4')}>
           <span className="text-sm text-ink-muted">{builder.summary.sheets}</span>
-          <span className="font-lalezar text-[40px] font-normal leading-tight text-ink">
+          <span className={cn(typeCls.stat, 'tabular-nums')}>
             {sheets !== null ? <Ltr>{sheets}</Ltr> : dash}
           </span>
           <span className="min-h-5 text-sm font-medium">{sheets !== null ? count(sheets, common.plural.sheet) : null}</span>
@@ -265,23 +261,31 @@ function ResultBlock({ b }: { b: BuilderApi }) {
   );
 }
 
-function PriceRow({ label, children, strong }: { label: ReactNode; children: ReactNode; strong?: boolean }) {
+function PriceRow({
+  label,
+  children,
+  strong,
+  labelClassName,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  strong?: boolean;
+  labelClassName?: string;
+}) {
   return (
     <div className={cn('flex items-baseline justify-between gap-4 py-2', strong ? 'text-lg font-bold text-ink' : 'text-sm text-ink')}>
-      <dt className={strong ? undefined : 'text-ink-muted'}>{label}</dt>
+      <dt className={cn(!strong && 'text-ink-muted', labelClassName)}>{label}</dt>
       <dd className={strong ? 'shrink-0 text-end' : 'text-end'}>{children}</dd>
     </div>
   );
 }
 
-/** The total in Lalezar with the view's one marker loop. */
+/** The total: bold ink, never red. */
 function TotalAmount({ amount }: { amount: number }) {
   return (
-    <MarkerCircle className="px-5 py-1.5">
-      <span className="whitespace-nowrap font-lalezar text-[30px] font-normal leading-tight text-ink">
-        <Money amount={amount} />
-      </span>
-    </MarkerCircle>
+    <PriceTag className="items-end whitespace-nowrap">
+      <Money amount={amount} />
+    </PriceTag>
   );
 }
 
@@ -290,9 +294,9 @@ function PriceBox({ b }: { b: BuilderApi }) {
   if (!p) return null;
   const beforeDiscount = totalBeforeDiscountIqd(p);
   return (
-    <section aria-live="polite" className="paper-card p-4">
-      <dl className="divide-y divide-dashed divide-line">
-        <PriceRow label={builder.quantity.unitPrice}>
+    <Card as="section" tone="muted" size="sm" aria-live="polite" className="space-y-2">
+      <dl className="divide-y divide-line">
+        <PriceRow label={builder.quantity.unitPrice} labelClassName="shrink-0">
           {p.unitPriceIqd !== null ? (
             <span className="flex flex-wrap items-baseline justify-end gap-x-2">
               {p.discountPercent > 0 && p.unitBaseIqd !== null && (
@@ -303,7 +307,7 @@ function PriceBox({ b }: { b: BuilderApi }) {
               )}
               <span className="font-bold"><Money amount={p.unitPriceIqd} /></span>
               {p.discountPercent > 0 && (
-                <span className="rounded-[2px] bg-discount px-2 py-0.5 text-sm font-bold text-discount-foreground">
+                <span className={cn(chipCls('muted'), 'bg-white')}>
                   {builder.quantity.discountWord} <Ltr>{p.discountPercent}%</Ltr>
                 </span>
               )}
@@ -346,7 +350,7 @@ function PriceBox({ b }: { b: BuilderApi }) {
         <p className="text-xs text-ink-muted">{fillLtr(builder.quantity.roundingNote, { step: <Money amount={PRICE_ROUND_IQD} /> })}</p>
       )}
       <p className="text-xs text-ink-muted">{builder.quantity.deliveryNote}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -355,24 +359,24 @@ export function QuantityStep({ b }: { b: BuilderApi }) {
   if (b.materials.length === 0) {
     const wa = settings.whatsapp ? whatsappUrl(settings.whatsapp) : null;
     return (
-      <div className="paper-card space-y-3 p-6 text-center">
+      <Card tone="muted" className="space-y-4 text-center">
         <p className="text-base font-medium text-ink">{builder.quantity.noMaterials}</p>
         {wa && (
           <a
             href={wa}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-[2px] bg-[#25D366] px-5 text-base font-bold text-[#052e16] focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className={whatsappCls}
           >
             <MessageCircle className="size-5" aria-hidden />
             {builder.success.whatsapp}
           </a>
         )}
-      </div>
+      </Card>
     );
   }
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <MaterialPicker b={b} />
       <StickersInput b={b} />
       <ResultBlock b={b} />

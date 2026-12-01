@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Share, SquarePlus, X } from 'lucide-react';
-import { ctaCls, Tape } from '@/components/collage';
+import { btnCls, cardCls, ctaCls, iconBtnCls } from '@/components/curves';
 import { pages } from '@/content/ar';
 import { sendTrack } from '@/lib/analytics/client';
 import { isStaffPath } from '@/lib/analytics/paths';
@@ -116,22 +116,21 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
       role="dialog"
       aria-modal="false"
       aria-label={t.region}
-      className="fixed bottom-3 start-3 end-3 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-[2px] bg-white p-4 shadow-paper motion-reduce:animate-none"
+      className={cn(cardCls('white', 'sm'), 'fixed bottom-3 start-3 end-3 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-2xl p-4 shadow-float md:p-4 motion-reduce:animate-none')}
     >
-      <Tape strip="orange" className="absolute -top-3 start-10 -rotate-6" />
       <button
         type="button"
         onClick={dismiss}
         aria-label={t.close}
-        className="absolute end-1 top-1 flex size-11 items-center justify-center rounded-[2px] text-ink-muted hover:bg-news focus-visible:outline-[3px] focus-visible:outline-ink"
+        className={cn(iconBtnCls('ghost'), 'absolute end-1 top-1 text-ink-muted')}
       >
         <X className="size-5" aria-hidden />
       </button>
 
       <div className="flex items-center gap-3 pe-8">
-        <Image src="/icon-192.png" alt="" width={56} height={56} className="size-14 shrink-0 sticker-edge-sm" />
+        <Image src="/icon-192.png" alt="" width={56} height={56} className="size-14 shrink-0 rounded-xl" />
         <div className="min-w-0">
-          <p className="font-lalezar text-xl font-normal leading-tight text-ink">{t.title.replace('{name}', shopName)}</p>
+          <p className="text-lg font-bold leading-tight text-ink">{t.title.replace('{name}', shopName)}</p>
           <p className="mt-0.5 text-sm text-ink-muted">{t.body}</p>
         </div>
       </div>
@@ -141,7 +140,7 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
           <button
             type="button"
             onClick={install}
-            className={cn(ctaCls('md'), 'flex-1')}
+            className={cn(ctaCls('sm'), 'flex-1')}
           >
             <SquarePlus className="size-5" aria-hidden />
             {t.install}
@@ -149,21 +148,21 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
           <button
             type="button"
             onClick={dismiss}
-            className="inline-flex h-12 items-center justify-center rounded-[2px] border border-ink/30 bg-white px-5 text-base text-ink hover:bg-news focus-visible:outline-[3px] focus-visible:outline-ink"
+            className={btnCls('outline')}
           >
             {t.later}
           </button>
         </div>
       ) : (
-        <ol className="mt-4 space-y-2 rounded-[2px] bg-news p-3 text-sm">
+        <ol className="mt-4 space-y-2 rounded-xl bg-ground p-4 text-sm">
           <li className="flex items-center gap-2">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-ink text-paper">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-ink text-white">
               <Share className="size-4" aria-hidden />
             </span>
             {t.iosStep1}
           </li>
           <li className="flex items-center gap-2">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-ink text-paper">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-[50%] bg-ink text-white">
               <SquarePlus className="size-4" aria-hidden />
             </span>
             {t.iosStep2}

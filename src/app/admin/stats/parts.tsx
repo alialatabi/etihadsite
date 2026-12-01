@@ -62,8 +62,8 @@ export function BarList({ rows }: { rows: BarRow[] }) {
               ) : null}
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-[2px] bg-news" aria-hidden="true">
-            <div className="h-full rounded-[2px] bg-ink" style={{ width: `${(r.value / max) * 100}%` }} />
+          <div className="h-2 overflow-hidden rounded-pill bg-ground" aria-hidden="true">
+            <div className="h-full rounded-pill bg-ink" style={{ width: `${(r.value / max) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -104,7 +104,7 @@ export function DayColumns({
           return (
             <div key={p.day} className="flex h-full flex-1 items-end" title={`${p.day}: ${v}`}>
               <div
-                className="w-full rounded-t-[2px] bg-ink"
+                className="w-full rounded-t-[4px] bg-ink"
                 style={{ height: v ? `${Math.max(4, (v / max) * 100)}%` : '0%' }}
               />
             </div>

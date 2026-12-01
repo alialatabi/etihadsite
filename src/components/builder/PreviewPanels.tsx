@@ -7,7 +7,7 @@ import { builder, common } from '@/content/ar';
 import { umToMm } from '@/lib/units';
 import { resolveShapeSpacing, shapeKeyOf } from '@/lib/layout/spacing';
 import { fillLtr } from '@/components/fill-ltr';
-import { tagCls } from '@/components/collage';
+import { btnCls, Card, cardCls, chipCls, typeCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -55,32 +55,34 @@ export function PreviewPanel({ b }: { b: BuilderApi }) {
   const marks = multi ? b.multiLayout?.marks : layout?.marks;
   return (
     <aside aria-label={builder.preview.title} className="hidden lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:block lg:self-start">
-      <div className="paper-card p-5">
+      <Card className="p-6 md:p-6">
         <div className="mb-4 flex items-baseline justify-between gap-2">
-          <h2 className="text-base font-bold text-ink">{builder.preview.title}</h2>
-          <span className="text-xs text-muted-foreground">{builder.preview.sheet}</span>
+          <h2 className={typeCls.h3}>{builder.preview.title}</h2>
+          <span className="text-xs text-ink-muted">{builder.preview.sheet}</span>
         </div>
-        <div className="mx-auto max-w-[320px]">
-          {multi ? (
-            <MultiSheetPreview layout={b.multiLayout} previewUrls={b.previewUrls} protect={protect} />
-          ) : (
-            <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} stretch={b.stretch} protect={protect} />
-          )}
+        <div className="rounded-xl bg-ground p-4">
+          <div className="mx-auto max-w-[320px]">
+            {multi ? (
+              <MultiSheetPreview layout={b.multiLayout} previewUrls={b.previewUrls} protect={protect} />
+            ) : (
+              <SheetPreview layout={layout} previewUrl={previewUrl} emptyText={b.mode === 'ai' ? builder.preview.emptyAi : undefined} stretch={b.stretch} protect={protect} />
+            )}
+          </div>
         </div>
         {multi ? (
           b.multiLayout && <MultiSizes b={b} className="mt-4" />
         ) : (
           spec &&
           layout && (
-            <p className="mt-4 text-center text-sm text-muted-foreground">
+            <p className="mt-4 text-center text-sm text-ink-muted">
               <SizeLabel widthUm={spec.widthUm} heightUm={spec.heightUm} />
             </p>
           )
         )}
-        {turnHint && <p className="mt-2 text-center text-xs text-muted-foreground">{turnHint}</p>}
-        <p className="mt-3 text-center text-xs text-muted-foreground">{marginHint}</p>
-        {marks && <p className="mt-1 text-center text-xs text-muted-foreground">{common.marksHint}</p>}
-      </div>
+        {turnHint && <p className="mt-2 text-center text-xs text-ink-muted">{turnHint}</p>}
+        <p className="mt-3 text-center text-xs text-ink-muted">{marginHint}</p>
+        {marks && <p className="mt-1 text-center text-xs text-ink-muted">{common.marksHint}</p>}
+      </Card>
     </aside>
   );
 }
@@ -139,20 +141,22 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={builder.preview.expand}
-        className="paper-card relative block w-full p-4 text-start focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
+        className={cn(cardCls('white', 'sm'), 'block w-full text-start focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden')}
       >
         <div className="mb-3 flex items-baseline justify-between gap-2">
-          <span className="text-base font-bold text-ink">{builder.preview.title}</span>
-          <span className="text-xs text-muted-foreground">{builder.preview.sheet}</span>
+          <span className={typeCls.h3}>{builder.preview.title}</span>
+          <span className="text-xs text-ink-muted">{builder.preview.sheet}</span>
         </div>
-        <div className="mx-auto w-full max-w-[min(300px,calc(55dvh*0.707))]">{sheet()}</div>
+        <div className="rounded-xl bg-ground p-4">
+          <div className="mx-auto w-full max-w-[min(300px,calc(55dvh*0.707))]">{sheet()}</div>
+        </div>
         {multi ? (
           <div className="mt-3">{sizes}</div>
         ) : (
-          <p className="mt-3 text-center text-sm text-muted-foreground">{sizes}</p>
+          <p className="mt-3 text-center text-sm text-ink-muted">{sizes}</p>
         )}
-        {marks && <p className="mt-1 text-center text-xs text-muted-foreground">{common.marksHint}</p>}
-        <Maximize2 className="absolute end-4 bottom-4 size-5 text-muted-foreground" aria-hidden />
+        {marks && <p className="mt-1 text-center text-xs text-ink-muted">{common.marksHint}</p>}
+        <Maximize2 className="absolute end-4 bottom-4 size-5 text-ink-muted" aria-hidden />
       </button>
 
       <button
@@ -162,7 +166,7 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
         aria-hidden={cardVisible}
         tabIndex={cardVisible ? -1 : 0}
         className={cn(
-          'paper-card fixed start-0 end-0 top-[var(--header-h)] z-30 flex min-h-[124px] w-full items-center gap-4 border-b border-line px-4 py-2 text-start transition-transform duration-200 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none lg:hidden',
+          'squircle fixed start-0 end-0 top-[var(--header-h)] z-30 flex min-h-[124px] w-full items-center gap-4 rounded-b-2xl bg-white px-4 py-2 text-start text-ink shadow-card transition-transform duration-200 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ink motion-reduce:transition-none lg:hidden',
           cardVisible ? 'pointer-events-none -translate-y-[calc(100%+var(--header-h))]' : 'translate-y-0',
         )}
       >
@@ -170,7 +174,7 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
           {sheet({ hideBadge: true, className: 'h-full' })}
         </div>
         <div className="min-w-0 flex-1">
-          <p className={tagCls('navy')}>
+          <p className={chipCls('muted')}>
             <CountLabel n={perSheet} /> {builder.preview.perSheet}
           </p>
           {multi ? (
@@ -179,20 +183,20 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
               <MultiSizes b={b} limit={STRIP_SIZE_LINES} />
             </div>
           ) : (
-            <p className="mt-1.5 text-sm text-muted-foreground">{sizes}</p>
+            <p className="mt-1.5 text-sm text-ink-muted">{sizes}</p>
           )}
         </div>
-        <Maximize2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <Maximize2 className="size-5 shrink-0 text-ink-muted" aria-hidden />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir="rtl" showCloseButton={false} className="max-h-[94dvh] overflow-y-auto shadow-paper ring-0 sm:max-w-md">
-          <DialogTitle>{builder.preview.title}</DialogTitle>
+        <DialogContent dir="rtl" showCloseButton={false} className="squircle max-h-[94dvh] overflow-y-auto rounded-2xl p-6 shadow-raised ring-0 sm:max-w-md">
+          <DialogTitle className={typeCls.h3}>{builder.preview.title}</DialogTitle>
           <DialogDescription>{marginHint}</DialogDescription>
           <div className="mx-auto w-full max-w-[min(100%,calc(80dvh*0.707))]">{sheet()}</div>
           {multi && <div>{sizes}</div>}
-          {turnHint && <p className="text-center text-xs text-muted-foreground">{turnHint}</p>}
-          {marks && <p className="text-center text-xs text-muted-foreground">{common.marksHint}</p>}
-          <DialogClose render={<Button type="button" variant="outline" className="h-12 w-full rounded-[2px] border-ink/30 bg-white text-base" />}>{builder.preview.close}</DialogClose>
+          {turnHint && <p className="text-center text-xs text-ink-muted">{turnHint}</p>}
+          {marks && <p className="text-center text-xs text-ink-muted">{common.marksHint}</p>}
+          <DialogClose render={<Button type="button" variant="outline" className={cn(btnCls('outline'), 'w-full')} />}>{builder.preview.close}</DialogClose>
         </DialogContent>
       </Dialog>
     </>
@@ -214,7 +218,7 @@ export function MultiSizes({ b, className, limit }: { b: BuilderApi; className?:
   return (
     <div className={className}>
       <p className="sr-only">{builder.multi.previewSizes}</p>
-      <ul className="space-y-0.5 text-sm text-muted-foreground">
+      <ul className="space-y-0.5 text-sm text-ink-muted">
         {rows.map((r) => (
           <li key={r.id} className="flex items-baseline justify-between gap-3">
             <span>{fillLtr(builder.multi.designN, { n: r.index + 1 })}</span>

@@ -1,5 +1,5 @@
 import { builder, common, fill } from '@/content/ar';
-import { MarkerCircle, PaperCard } from '@/components/collage';
+import { Card, Chip, PriceTag, typeCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Money } from '@/components/Money';
 import { safeShapeLabel } from './safe';
@@ -15,21 +15,26 @@ function Row({ label, children, strong }: { label: string; children: React.React
   );
 }
 
-/** The final total: Lalezar, with the red marker loop round it. */
+/** The final total: bold ink, never red. */
 function TotalAmount({ children }: { children: React.ReactNode }) {
-  return (
-    <MarkerCircle>
-      <span className="font-lalezar text-xl font-normal whitespace-nowrap sm:text-2xl">{children}</span>
-    </MarkerCircle>
-  );
+  return <PriceTag className="whitespace-nowrap">{children}</PriceTag>;
 }
 
 /** Read-only order summary; also used on the success page. */
-export function SummaryCard({ summary, title = builder.summary.title }: { summary: SummaryData; title?: string }) {
+export function SummaryCard({
+  summary,
+  title = builder.summary.title,
+  tone = 'white',
+}: {
+  summary: SummaryData;
+  title?: string;
+  /** `muted` when the card sits inside another white card (the details step). */
+  tone?: 'white' | 'muted';
+}) {
   return (
-    <PaperCard as="section" tape="end" className="p-4">
-      <h3 className="mb-1 text-base font-bold text-ink">{title}</h3>
-      <dl className="divide-y divide-dashed divide-line">
+    <Card as="section" size="sm" tone={tone}>
+      <h3 className={`${typeCls.h3} mb-2`}>{title}</h3>
+      <dl className="divide-y divide-line">
         <Row label={builder.summary.shape}>{safeShapeLabel(summary.shape, summary.corners)}</Row>
         {summary.designs && summary.designs.length > 0 ? (
           // A multi-design order: one line per design with its own size.
@@ -66,7 +71,9 @@ export function SummaryCard({ summary, title = builder.summary.title }: { summar
         <Row label={builder.summary.unitPrice}>{summary.unitPriceIqd == null ? builder.summary.priceUnset : <Money amount={summary.unitPriceIqd} />}</Row>
         {summary.discountPercent > 0 && (
           <Row label={builder.summary.discount}>
-            <Ltr>{summary.discountPercent}%</Ltr>
+            <Chip tone="lime">
+              <Ltr>{summary.discountPercent}%</Ltr>
+            </Chip>
           </Row>
         )}
         {summary.subtotalIqd != null && <Row label={builder.summary.subtotal}><Money amount={summary.subtotalIqd} /></Row>}
@@ -94,6 +101,6 @@ export function SummaryCard({ summary, title = builder.summary.title }: { summar
           </Row>
         )}
       </dl>
-    </PaperCard>
+    </Card>
   );
 }

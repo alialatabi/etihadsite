@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ImagePlus, LoaderCircle, Pencil, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { builder, team } from '@/content/ar';
-import { btnCls, ctaCls, fieldCls } from '@/components/collage';
+import { Card, SectionTitle, btnCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -34,7 +34,7 @@ import {
 
 function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-4 text-sm text-brand-ink">
+    <div className={cn(noteCls('error'), 'flex items-start gap-3')}>
       <TriangleAlert className="size-5 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">{children}</p>
     </div>
@@ -44,7 +44,7 @@ function ErrorBox({ children }: { children: ReactNode }) {
 /** The way back to the login page when the session ended. */
 function SessionLink() {
   return (
-    <Link href="/team/login" className="ms-2 font-medium underline decoration-2 underline-offset-4">
+    <Link href="/team/login" className="ms-2 rounded-sm font-medium underline decoration-2 underline-offset-4 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink">
       {team.login.submit}
     </Link>
   );
@@ -174,18 +174,18 @@ function TeamSession({
   return (
     <div className="space-y-6">
       <fieldset disabled={generating || ai.briefing} className="min-w-0 space-y-6">
-        <section aria-labelledby="team-shape" className="paper-card space-y-3 p-4 sm:p-5">
-          <h2 id="team-shape" ref={shapeHeading} tabIndex={-1} className="text-lg font-bold text-ink outline-none">
+        <Card as="section" aria-labelledby="team-shape" className="space-y-4">
+          <SectionTitle as="h2" size="sm" id="team-shape" ref={shapeHeading} tabIndex={-1} className="outline-none">
             {team.shape}
-          </h2>
+          </SectionTitle>
           <TeamShape shape={shape} onShape={onShape} corners={corners} onCorners={onCorners} />
-        </section>
+        </Card>
 
         {shape && (
-          <section aria-labelledby="team-size" className="paper-card space-y-3 p-4 sm:p-5">
-            <h2 id="team-size" className="text-lg font-bold text-ink">
+          <Card as="section" aria-labelledby="team-size" className="space-y-4">
+            <SectionTitle as="h2" size="sm" id="team-size">
               {team.size}
-            </h2>
+            </SectionTitle>
             <SizeInputs
               ids={TEAM_SIZE_IDS}
               isCircle={shape === 'circle'}
@@ -197,23 +197,23 @@ function TeamSession({
             />
             <div id={TEAM_SIZE_IDS.msg} aria-live="polite">
               {sz.error && (
-                <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+                <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>{sz.error}</span>
                 </p>
               )}
             </div>
-          </section>
+          </Card>
         )}
 
         {ai.off ? (
-          <p role="status" className="rounded-[2px] border border-ink/20 bg-news-light px-4 py-3 text-sm text-ink">
+          <p role="status" className="rounded-xl bg-white p-4 text-sm text-ink-soft">
             {team.login.unavailable}
           </p>
         ) : (
-          <section aria-labelledby="team-idea-label" className="paper-card space-y-4 p-4 sm:p-5">
+          <Card as="section" aria-labelledby="team-idea-label" className="space-y-4">
             <div className="space-y-2">
-              <Label id="team-idea-label" htmlFor="team-idea" className="text-lg font-bold text-ink">
+              <Label id="team-idea-label" htmlFor="team-idea" className={typeCls.h3}>
                 {builder.ai.ideaLabel}
               </Label>
               <p id="team-idea-hint" className={fieldCls.hint}>
@@ -226,7 +226,7 @@ function TeamSession({
                 onChange={(e) => ai.onIdeaChange(e.target.value)}
                 aria-describedby="team-idea-hint team-idea-count"
                 rows={4}
-                className="min-h-28 rounded-[2px] border-input bg-white px-3 py-2 text-[16px] focus-visible:border-brand focus-visible:ring-brand/30 md:text-[16px]"
+                className={cn(fieldCls.textarea, 'min-h-28')}
               />
               <p id="team-idea-count" className={cn(fieldCls.hint, 'text-end')}>
                 <Ltr>
@@ -236,7 +236,7 @@ function TeamSession({
             </div>
 
             <div className="space-y-2">
-              <p id="team-refs-caption" className="text-sm font-medium text-ink">
+              <p id="team-refs-caption" className={fieldCls.label}>
                 {builder.ai.refs}
               </p>
               <input
@@ -257,7 +257,7 @@ function TeamSession({
               <div className="flex flex-wrap items-center gap-3">
                 {ai.refs.map((r) => (
                   <div key={r.key} className="relative size-20">
-                    <div className="size-full overflow-hidden rounded-[2px] border border-line bg-news">
+                    <div className="size-full overflow-hidden rounded-sm bg-ground ring-1 ring-line">
                       {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
                       <img src={r.previewUrl} alt="" className="size-full object-cover" />
                     </div>
@@ -268,7 +268,7 @@ function TeamSession({
                       onClick={() => ai.removeRef(r.key)}
                       className="group absolute -end-3 -top-3 flex size-11 items-center justify-center rounded-[50%] outline-none"
                     >
-                      <span className="flex size-7 items-center justify-center rounded-[50%] border border-ink/30 bg-white text-ink shadow group-focus-visible:outline-solid group-focus-visible:outline-[3px] group-focus-visible:outline-offset-2 group-focus-visible:outline-ink">
+                      <span className="flex size-7 items-center justify-center rounded-[50%] bg-white text-ink shadow-float ring-1 ring-line group-focus-visible:outline-solid group-focus-visible:outline-[3px] group-focus-visible:outline-offset-2 group-focus-visible:outline-ink">
                         <X className="size-4" aria-hidden />
                       </span>
                     </button>
@@ -279,29 +279,29 @@ function TeamSession({
                     type="button"
                     variant="outline"
                     aria-describedby="team-refs-caption"
-                    className={cn(btnCls('outline'), 'h-20 min-w-20 flex-col gap-1 px-3')}
+                    className="h-20 min-w-20 flex-col gap-1 rounded-xl border-0 bg-white px-3 text-ink ring-1 ring-line hover:bg-ground hover:text-ink focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
                     onClick={() => refInput.current?.click()}
                   >
                     <ImagePlus className="size-6" aria-hidden />
-                    <span className="text-xs">{builder.ai.addRef}</span>
+                    <span className="text-sm">{builder.ai.addRef}</span>
                   </Button>
                 )}
               </div>
             </div>
 
             {ai.refRejected && (
-              <p role="status" className="rounded-[2px] border border-ink/20 bg-news-light p-3 text-sm text-ink">
+              <p role="status" className={noteCls('info')}>
                 {builder.ai.refRejected}
               </p>
             )}
-          </section>
+          </Card>
         )}
       </fieldset>
 
       {!ai.off && (
         <div className="space-y-4">
           {ai.phase === 'idle' && ai.error && (
-            <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+            <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 {teamErrorText(ai.error)}
@@ -311,7 +311,7 @@ function TeamSession({
           )}
 
           {remaining === 0 && !(ai.phase === 'error' && ai.error === 'ip_limit') && (
-            <p role="status" className="rounded-[2px] border border-ink/20 bg-news-light p-3 text-sm text-ink">
+            <p role="status" className="rounded-xl bg-white p-4 text-sm text-ink-soft">
               {teamErrorText('ip_limit')}
             </p>
           )}
@@ -337,11 +337,11 @@ function TeamSession({
 
       <div ref={regionRef} tabIndex={-1} aria-live="polite" className="space-y-4 outline-none">
         {generating ? (
-          <div className="paper-card flex min-h-64 flex-col items-center justify-center gap-4 p-6 text-center">
-            <LoaderCircle className="size-6 animate-spin text-brand" aria-hidden />
+          <Card className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
+            <LoaderCircle className="size-6 animate-spin text-ink" aria-hidden />
             <p className="text-base font-medium text-ink">{builder.ai.generating}</p>
             <AiProgress kind="image" startedAt={ai.busySince ?? undefined} extendSteps={ai.extendSteps} />
-          </div>
+          </Card>
         ) : ai.result && resultShown(ai.phase, true) ? (
           <>
             {errorBox}

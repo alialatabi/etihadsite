@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Download, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { builder, team } from '@/content/ar';
-import { btnCls, ctaCls } from '@/components/collage';
+import { btnCls, ctaCls, typeCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { SizeInputs } from '@/components/builder/steps/SizeFields';
@@ -31,7 +31,7 @@ const CHECKER = 'bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[len
 /** The design as it will be cut: on a checkerboard for a custom shape, clipped round for a circle (same look as the customer's result). */
 function DesignImage({ src, custom, circle, stretch }: { src: string; custom: boolean; circle: boolean; stretch: { widthUm: number; heightUm: number } | null }) {
   return (
-    <div className={cn('mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-[2px] bg-white p-3 shadow-paper', custom ? CHECKER : 'bg-white')}>
+    <div className={cn('squircle mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-2xl bg-white p-3 shadow-raised', custom ? CHECKER : 'bg-white')}>
       {stretch ? (
         // The lock is open: the picture (for a custom shape its trimmed outline) is shown at the typed ratio, as it
         // will download. The viewBox keeps the typed ratio inside the square box; the image fills it, stretched.
@@ -137,7 +137,7 @@ function ResultBody({
       <DesignImage src={stretch && design ? design.previewUrl : result.previewUrl} custom={madeFor.shape === 'custom'} circle={madeFor.shape === 'circle'} stretch={stretch} />
       {lockOn && texts && (
         <section aria-labelledby="team-result-size" className="space-y-3">
-          <h3 id="team-result-size" className="text-base font-bold text-ink">
+          <h3 id="team-result-size" className={typeCls.h3}>
             {team.fileSize}
           </h3>
           <SizeInputs
@@ -170,7 +170,7 @@ function ResultBody({
         <p className="text-sm text-ink-muted">{fillLtr(builder.ai.remaining, { n: remaining, attempts: <>{count(remaining, builder.ai.attempts)}</> })}</p>
       )}
       {failed && (
-        <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+        <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{team.stretchFailed}</span>
         </p>

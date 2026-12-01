@@ -5,6 +5,7 @@ import { CloudUpload, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleA
 import { ACCEPTED_EXTENSIONS, MAX_DESIGNS, MULTI_DESIGN_ENABLED } from '@/config/defaults';
 import { builder, common, fill } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
+import { Card, btnCls, cardCls, chipCls, typeCls, noteCls, iconBtnCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { fillLtr } from '@/components/fill-ltr';
@@ -139,22 +140,23 @@ function UploadDesign({ b }: { b: BuilderApi }) {
             pick(e.dataTransfer.files);
           }}
           className={cn(
-            'grid-paper flex min-h-48 w-full flex-col items-center justify-center gap-3 rounded-[2px] border-[3px] border-dashed bg-white p-6 text-center outline-none transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
-            dragging ? 'border-brand bg-news-light' : 'border-ink/45 hover:bg-news-light',
+            cardCls('muted', 'md'),
+            'flex min-h-48 w-full flex-col items-center justify-center gap-4 text-center outline-none transition-[background-color,box-shadow] hover:bg-surface-hover focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait',
+            dragging ? 'ring-2 ring-ink' : 'ring-1 ring-line',
           )}
         >
           {decoding ? (
             <>
-              <LoaderCircle className="size-9 animate-spin text-brand" aria-hidden />
+              <LoaderCircle className="size-9 animate-spin text-ink" aria-hidden />
               <span className="text-sm font-medium text-ink">
                 {common.status.loading}
               </span>
             </>
           ) : (
             <>
-              <CloudUpload className="size-10 text-brand" aria-hidden />
+              <CloudUpload className="size-10 text-ink" aria-hidden />
               <span className="text-base font-bold text-ink">{builder.upload.drop}</span>
-              <span className="text-sm text-ink-muted">{accepted}</span>
+              <span className="text-sm text-ink-soft">{accepted}</span>
             </>
           )}
         </button>
@@ -163,38 +165,38 @@ function UploadDesign({ b }: { b: BuilderApi }) {
       {b.multi && <DesignCards b={b} limitMb={limitMb} addRef={addRef} onReplace={openReplace} onAdd={() => inputRef.current?.click()} />}
       {/* Mounted as soon as the box is ticked (like the status above), so the notice is read aloud when its text appears. */}
       {b.multi && (
-        <p role="status" className={capNotice ? 'rounded-[2px] bg-news px-4 py-3 text-sm text-ink-soft' : 'sr-only'}>
+        <p role="status" className={capNotice ? noteCls('info') : 'sr-only'}>
           {capNotice ? fillLtr(builder.multi.limitNotice, { max: MAX_DESIGNS }) : ''}
         </p>
       )}
 
       {design && !b.multi && (
-        <div className="paper-card p-4">
+        <Card tone="muted" size="sm">
           <div className="flex items-center gap-4">
             <ProtectedFrame
               enabled={b.aiProtected === true}
-              className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
+              className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
               <img src={design.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
             </ProtectedFrame>
             <div className="min-w-0 flex-1 space-y-2">
               <p className="flex items-center gap-2 text-sm font-medium">
-                <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden />
                 <Ltr className="truncate">{design.file.name}</Ltr>
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-ink-muted">
                 <Ltr>
                   {design.pxWidth} × {design.pxHeight}
                 </Ltr>{' '}
                 {builder.upload.pixelsUnit}
               </p>
-              <Button ref={replaceRef} type="button" variant="outline" className="h-11 rounded-[2px] border-ink/30 bg-white px-4 text-ink hover:bg-news" disabled={decoding} onClick={() => inputRef.current?.click()}>
+              <Button ref={replaceRef} type="button" variant="outline" className={btnCls('outline')} disabled={decoding} onClick={() => inputRef.current?.click()}>
                 {decoding ? common.status.loading : builder.upload.replace}
               </Button>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* In a multi-design order these notes sit inside each design's card (they name the design they are about). */}
@@ -205,15 +207,15 @@ function UploadDesign({ b }: { b: BuilderApi }) {
         <Notice>{fillLtr(builder.upload.detectedSize, { size: `${safeFormatCm(prefill.widthUm)} × ${safeFormatCm(prefill.heightUm)}` })}</Notice>
       )}
       {!b.multi && needsCropNotice(shape ?? 'rect', design) && <Notice>{builder.upload.cropNotice}</Notice>}
-      {shape === 'circle' && !design && <p className="text-sm text-muted-foreground">{builder.upload.squareHint}</p>}
-      {shape === 'custom' && !design && <p className="text-sm text-muted-foreground">{builder.upload.transparentHint}</p>}
+      {shape === 'circle' && !design && <p className="text-sm text-ink-muted">{builder.upload.squareHint}</p>}
+      {shape === 'custom' && !design && <p className="text-sm text-ink-muted">{builder.upload.transparentHint}</p>}
 
       {designError && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-4 text-sm text-brand-ink">
+        <div role="alert" className={cn(noteCls('error'), 'flex flex-wrap items-center gap-4')}>
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">{fillLtr(builder.upload.errors[designError], { mb: limitMb })}</p>
           {designError === 'no_alpha' && (
-            <Button type="button" variant="outline" className="h-11 rounded-[2px] border-ink/30 bg-white px-4 text-ink hover:bg-news" onClick={() => b.setShape('rect')}>
+            <Button type="button" variant="outline" className={btnCls('outline')} onClick={() => b.setShape('rect')}>
               {builder.upload.errors.switchToRect}
             </Button>
           )}
@@ -222,7 +224,7 @@ function UploadDesign({ b }: { b: BuilderApi }) {
 
       {/* Upload mode only: several designs in one order (all of the one shape, each with its own size). Hidden while switched off. */}
       {MULTI_DESIGN_ENABLED && (
-        <div className="flex items-start gap-3">
+        <div className="flex min-h-11 items-start gap-4">
           <input
             id="multi-designs"
             type="checkbox"
@@ -231,13 +233,13 @@ function UploadDesign({ b }: { b: BuilderApi }) {
               setCapNotice(false);
               b.setMulti(ev.target.checked);
             }}
-            className="mt-0.5 size-5 shrink-0 accent-brand"
+            className="mt-0.5 size-5 shrink-0 accent-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <div className="space-y-1">
             <Label htmlFor="multi-designs" className="font-normal leading-relaxed">
               {builder.multi.checkbox}
             </Label>
-            {b.multi && <p className="text-xs text-muted-foreground">{builder.multi.hint}</p>}
+            {b.multi && <p className="text-xs text-ink-muted">{builder.multi.hint}</p>}
           </div>
         </div>
       )}
@@ -263,16 +265,16 @@ function DesignCards({
   const full = b.designCount >= MAX_DESIGNS;
   const busy = b.rows.some((r) => r.decoding);
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {cards.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {cards.map((r) => (
             <DesignCard key={r.id} b={b} r={r} limitMb={limitMb} onReplace={() => onReplace(r.index)} />
           ))}
         </ul>
       )}
       {(b.design || cards.length > 0) && (
-        <Button ref={addRef} type="button" variant="outline" className="h-12 w-full gap-2 rounded-[2px] border-ink/30 bg-white px-4 text-base text-ink hover:bg-news" disabled={full} onClick={onAdd}>
+        <Button ref={addRef} type="button" variant="outline" className={cn(btnCls('outline'), 'w-full')} disabled={full} onClick={onAdd}>
           <Plus className="size-5" aria-hidden />
           {builder.multi.add}
           <Ltr className="text-sm text-ink-muted">
@@ -292,73 +294,73 @@ function DesignCard({ b, r, limitMb, onReplace }: { b: BuilderApi; r: DesignRow;
   const d = r.design;
   const prefill = d && b.shape ? pdfPrefillUm(d, b.shape) : null;
   return (
-    <li className="paper-card p-4">
+    <Card as="li" tone="muted" size="sm">
       <div className="flex items-center gap-4">
         <ProtectedFrame
           enabled={b.aiProtected === true}
-          className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
+          className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:16px_16px]"
         >
           {d ? (
             // eslint-disable-next-line @next/next/no-img-element -- blob: URL preview
             <img src={d.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
           ) : r.decoding ? (
-            <LoaderCircle className="size-7 animate-spin text-brand" aria-hidden />
+            <LoaderCircle className="size-7 animate-spin text-ink" aria-hidden />
           ) : (
             <TriangleAlert className="size-7 text-brand-ink" aria-hidden />
           )}
         </ProtectedFrame>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-heading text-base font-bold text-ink">{fillLtr(builder.multi.designN, { n })}</h3>
-            {d?.hasAlpha && <span className="rounded-[2px] bg-brand-tint px-2 py-0.5 text-xs font-bold text-brand-ink">{builder.multi.cutOut}</span>}
+            <h3 className={typeCls.h3}>{fillLtr(builder.multi.designN, { n })}</h3>
+            {d?.hasAlpha && <span className={cn(chipCls('muted'), 'bg-white')}>{builder.multi.cutOut}</span>}
           </div>
           {d && (
             <>
               <p className="flex items-center gap-2 text-sm font-medium">
-                <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <FileText className="size-4 shrink-0 text-ink-muted" aria-hidden />
                 <Ltr className="truncate">{d.file.name}</Ltr>
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-ink-muted">
                 <Ltr>
                   {d.pxWidth} × {d.pxHeight}
                 </Ltr>{' '}
                 {builder.upload.pixelsUnit}
               </p>
-              {d.pdf && d.pdf.pageCount > 1 && <p className="text-xs text-muted-foreground">{fillLtr(builder.upload.onlyFirstPage, { pages: d.pdf.pageCount })}</p>}
+              {d.pdf && d.pdf.pageCount > 1 && <p className="text-xs text-ink-muted">{fillLtr(builder.upload.onlyFirstPage, { pages: d.pdf.pageCount })}</p>}
               {prefill && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-ink-muted">
                   {fillLtr(builder.upload.detectedSize, { size: `${safeFormatCm(prefill.widthUm)} × ${safeFormatCm(prefill.heightUm)}` })}
                 </p>
               )}
-              {needsCropNotice(b.shape ?? 'rect', d) && <p className="text-xs text-muted-foreground">{builder.upload.cropNotice}</p>}
+              {needsCropNotice(b.shape ?? 'rect', d) && <p className="text-xs text-ink-muted">{builder.upload.cropNotice}</p>}
             </>
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-2">
-          <Button type="button" variant="outline" size="icon" className="size-11 rounded-[2px] border-ink/30 bg-white text-ink hover:bg-news" disabled={r.decoding} aria-label={fill(builder.multi.replaceN, { n })} onClick={onReplace}>
+          <Button type="button" variant="outline" size="icon" className={iconBtnCls()} disabled={r.decoding} aria-label={fill(builder.multi.replaceN, { n })} onClick={onReplace}>
             <RefreshCw className="size-4" aria-hidden />
           </Button>
-          <Button type="button" variant="outline" size="icon" className="size-11 rounded-[2px] border-ink/30 bg-white text-ink hover:bg-news" aria-label={fill(builder.multi.removeN, { n })} onClick={() => b.removeDesign(r.index)}>
+          <Button type="button" variant="outline" size="icon" className={iconBtnCls()} aria-label={fill(builder.multi.removeN, { n })} onClick={() => b.removeDesign(r.index)}>
             <Trash2 className="size-4" aria-hidden />
           </Button>
         </div>
       </div>
       {r.index > 0 && r.error && (
-        <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+        <div role="alert" className={cn(noteCls('error'), 'mt-4 flex flex-wrap items-center gap-4')}>
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">{fillLtr(builder.upload.errors[r.error], { mb: limitMb })}</p>
           {r.error === 'no_alpha' && (
-            <Button type="button" variant="outline" className="h-11 rounded-[2px] border-ink/30 bg-white px-4 text-ink hover:bg-news" onClick={() => b.setShape('rect')}>
+            <Button type="button" variant="outline" className={btnCls('outline')} onClick={() => b.setShape('rect')}>
               {builder.upload.errors.switchToRect}
             </Button>
           )}
         </div>
       )}
-    </li>
+    </Card>
   );
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-[2px] bg-news px-4 py-3 text-sm text-ink-soft">{children}</p>;
+  return <p className={noteCls('info')}>{children}</p>;
 }
 

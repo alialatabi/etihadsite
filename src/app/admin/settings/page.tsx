@@ -31,7 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <a
               href={link}
               rel="noreferrer"
-              className="flex min-h-11 items-center gap-2 rounded-[2px] bg-news px-4 py-2 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_rgb(18_31_52/0.12)] transition-colors hover:bg-news-dark focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-ground px-4 py-2 text-[15px] font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
               <ExternalLink aria-hidden className="size-5 shrink-0 text-ink-muted" />
               <Ltr className="min-w-0 break-all underline underline-offset-4">{link}</Ltr>

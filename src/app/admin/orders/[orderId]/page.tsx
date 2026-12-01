@@ -18,6 +18,7 @@ import type { OrderDesignRecord, OrderRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { formatBaghdad, isPdfPurged, orderPriceView, telegramLabel } from '../../_lib';
 import { StatusForm } from './StatusForm';
+import { noteCls } from '@/components/curves';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,9 +87,9 @@ export default async function OrderDetailPage({
       {updated ? (
         <p
           role="status"
-          className="mb-4 flex items-center gap-2 rounded-[2px] bg-news px-4 py-3 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_rgb(18_31_52/0.12)]"
+          className={cn(noteCls('success'), 'mb-4 flex items-center gap-2 px-4 py-3 text-[15px] font-semibold')}
         >
-          <Check aria-hidden className="size-5 shrink-0 text-[#0b5a2e]" />
+          <Check aria-hidden className="size-5 shrink-0" />
           {d.statusSaved}
         </p>
       ) : null}
@@ -216,7 +217,7 @@ export default async function OrderDetailPage({
               <Row label={d.subtotal}>{money(pv.subtotalIqd, !!pv.material)}</Row>
               <Row label={d.delivery}>{money(pv.deliveryFeeIqd)}</Row>
             </dl>
-            {/* Dashed cut line, as in the customer price summary. */}
+            {/* Dashed cut line inside the card, as in the customer price summary. */}
             <div aria-hidden className="dashed-divider my-3" />
             <dl>
               <div className="flex items-baseline justify-between gap-4 py-1">
@@ -236,7 +237,7 @@ export default async function OrderDetailPage({
 
           <Panel title={d.preview}>
             {pdfPurged ? (
-              <InfoStrip>{admin.orders.pdfPurged}</InfoStrip>
+              <InfoStrip className="bg-ground ring-0">{admin.orders.pdfPurged}</InfoStrip>
             ) : (
               <SheetPdfPreview orderId={o.orderId} displayNo={o.displayNo} variant="large" />
             )}
@@ -244,7 +245,7 @@ export default async function OrderDetailPage({
 
           <Panel title={d.files} bodyClassName="flex flex-col gap-2">
             {pdfPurged ? (
-              <InfoStrip>{admin.orders.pdfPurged}</InfoStrip>
+              <InfoStrip className="bg-ground ring-0">{admin.orders.pdfPurged}</InfoStrip>
             ) : (
               <a href={`/api/admin/files/${o.orderId}/pdf`} className={cn(btn.ink, 'w-full')}>
                 <Download aria-hidden className="size-5" />

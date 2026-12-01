@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { builder } from '@/content/ar';
-import { btnCls, ctaCls, fieldCls } from '@/components/collage';
+import { Card, btnCls, ctaCls, fieldCls, typeCls, iconBtnCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,8 +38,8 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
   }, [lines.length]);
 
   return (
-    <section aria-labelledby="ai-review-title" className="paper-card space-y-4 p-4">
-      <h3 id="ai-review-title" ref={headingRef} tabIndex={-1} className="text-lg font-bold text-ink outline-none">
+    <Card as="section" size="sm" aria-labelledby="ai-review-title" className="space-y-4">
+      <h3 id="ai-review-title" ref={headingRef} tabIndex={-1} className={cn(typeCls.h3, 'text-ink outline-none')}>
         {builder.ai.reviewTitle}
       </h3>
 
@@ -58,7 +58,7 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
             <Button
               type="button"
               variant="outline"
-              className={cn(btnCls('outline'), 'size-11 shrink-0 px-0')}
+              className={cn(iconBtnCls(), 'shrink-0')}
               aria-label={builder.ai.removeLine}
               onClick={() => {
                 focusAfterDelete.current = i;
@@ -98,7 +98,7 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
           rows={4}
           onChange={(e) => ai.setInstructions(e.target.value)}
           aria-describedby="ai-instructions-hint ai-instructions-count"
-          className="min-h-28 rounded-[2px] border-input bg-white px-3 py-2 text-[16px] focus-visible:border-brand focus-visible:ring-brand/30 md:text-[16px]"
+          className={cn(fieldCls.textarea, 'min-h-28')}
         />
         <p id="ai-instructions-count" className={cn(fieldCls.hint, 'text-end')}>
           <Ltr>
@@ -112,7 +112,7 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
       </div>
 
       {fixes.length > 0 && (
-        <div className="rounded-[2px] bg-news p-3 text-sm text-ink">
+        <div className="rounded-xl bg-ground p-4 text-sm text-ink">
           <p className="font-medium">{builder.ai.fixesTitle}</p>
           <ul className="mt-1 space-y-1">
             {fixes.map((f, i) => (
@@ -137,6 +137,6 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
         <Sparkles className="size-5" aria-hidden />
         {builder.ai.confirm}
       </Button>
-    </section>
+    </Card>
   );
 }

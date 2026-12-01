@@ -21,7 +21,7 @@ export function StatusForm({ orderId, status }: { orderId: string; status: Order
         </SelectTrigger>
         <SelectContent dir="rtl">
           {ORDER_STATUSES.map((s) => (
-            <SelectItem key={s} value={s}>
+            <SelectItem key={s} value={s} className="min-h-11">
               {order.status[s]}
             </SelectItem>
           ))}

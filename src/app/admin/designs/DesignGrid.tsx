@@ -3,6 +3,7 @@ import { Download, FileText, MessageCircle, Phone, UserRound } from 'lucide-reac
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { Pill, btn } from '@/components/admin/kit';
+import { Chip, cardCls } from '@/components/curves';
 import { admin, fill } from '@/content/ar';
 import { cn } from '@/lib/utils';
 import { formatPhoneLocal, whatsappUrl } from '@/lib/parse/phone';
@@ -50,7 +51,7 @@ export function DesignGrid({
         return (
           <li
             key={g.id}
-            className="flex flex-col gap-2 overflow-hidden rounded-[2px] bg-white p-2 shadow-paper sm:gap-3 sm:p-3"
+            className={cn(cardCls('white', 'sm'), 'flex flex-col gap-2 overflow-hidden rounded-2xl p-2 sm:gap-3 sm:p-3 md:p-3')}
           >
             <div className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element -- admin-only, auth-guarded route; next/image would re-fetch it unauthenticated */}
@@ -58,18 +59,18 @@ export function DesignGrid({
                 src={`/api/admin/designs/${g.uploadId}/image?thumb=1`}
                 alt=""
                 loading="lazy"
-                className="aspect-square w-full rounded-[2px] bg-news object-contain"
+                className="aspect-square w-full rounded-xl bg-ground object-contain"
               />
               {g.staffId ? (
                 // A staff design: the maker's name sits ON the picture, so it is seen at a glance in the gallery.
-                <span className="absolute start-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-[2px] bg-brand px-2.5 py-1 text-[14px] font-bold leading-[1.4] text-brand-foreground shadow-paper">
+                <Chip tone="ink" className="absolute start-2 top-2 max-w-[calc(100%-1rem)] shadow-float">
                   <UserRound aria-hidden className="size-4 shrink-0" />
                   <span className="min-w-0 truncate">
                     {staffNames?.[g.staffId]
                       ? fill(d.staffBadge, { name: staffNames[g.staffId] })
                       : fillLtr(d.staffBadge, { name: g.staffId })}
                   </span>
-                </span>
+                </Chip>
               ) : null}
             </div>
             <div className="flex flex-col gap-2 px-1 pb-1">
@@ -78,7 +79,7 @@ export function DesignGrid({
                 {g.orderId ? (
                   <Link
                     href={`/admin/orders/${g.orderId}`}
-                    className="inline-flex min-h-11 items-center rounded-[2px] focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className="inline-flex min-h-11 items-center rounded-pill focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     <Pill tone="ok">{d.ordered}</Pill>
                   </Link>

@@ -5,7 +5,7 @@ import { FileDown, FileText, LoaderCircle, RotateCw, Trash2, TriangleAlert } fro
 import { builder, fill, staff } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { btnCls, fieldCls } from '@/components/collage';
+import { Card, btnCls, fieldCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,7 +55,7 @@ function FormatLine({ format, inline }: { format: ReceiptFormat; inline?: boolea
       <span className="font-medium">
         <Ltr>{r.formats[format]}</Ltr>
       </span>
-      <span className="text-xs text-muted-foreground">{fillLtr(r.formatDetail, { size: r.sizes[format], n: RECEIPT_FORMATS[format].perSheet })}</span>
+      <span className="text-xs text-ink-muted">{fillLtr(r.formatDetail, { size: r.sizes[format], n: RECEIPT_FORMATS[format].perSheet })}</span>
     </span>
   );
 }
@@ -79,7 +79,7 @@ function SpacingField({
   const id = `receipt-sp-${field}-${card.id}`;
   const invalid = view.invalidSpacing.includes(field);
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <Label htmlFor={id} className={fieldCls.label}>
         {label}
       </Label>
@@ -117,7 +117,7 @@ function SheetSketch({ format, spacing, turn, previewUrl }: { format: ReceiptFor
   return (
     <svg
       viewBox={`0 0 ${mm(A4_UM.widthUm)} ${mm(A4_UM.heightUm)}`}
-      className="block h-auto w-full rounded-[2px] bg-white shadow-paper"
+      className="block h-auto w-full rounded-md bg-white shadow-raised"
       role="img"
       aria-label={r.previewAria}
       preserveAspectRatio="xMidYMid meet"
@@ -160,21 +160,21 @@ export const ReceiptCard = memo(function ReceiptCard({ card, view, onFormat, onT
   const spacingOff = busy || card.status !== 'ready';
 
   return (
-    <li className="paper-card p-4" data-receipt-card={card.id}>
+    <Card as="li" size="sm" data-receipt-card={card.id}>
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="min-w-0 flex-1 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]">
+            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]">
               {previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- blob: URL preview
                 <img src={previewUrl} alt="" className="max-h-full max-w-full object-contain" />
               ) : card.status === 'decoding' ? (
-                <LoaderCircle className="size-6 animate-spin text-brand" aria-hidden />
+                <LoaderCircle className="size-6 animate-spin text-ink" aria-hidden />
               ) : (
-                <FileText className="size-6 text-muted-foreground" aria-hidden />
+                <FileText className="size-6 text-ink-muted" aria-hidden />
               )}
             </div>
-            <p className="min-w-0 flex-1 truncate text-sm font-medium">
+            <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
               <Ltr>{card.file.name}</Ltr>
             </p>
             {view.valid && (
@@ -254,21 +254,21 @@ export const ReceiptCard = memo(function ReceiptCard({ card, view, onFormat, onT
 
           <div id={msgId} aria-live="polite" className="space-y-2">
             {view.problem?.kind === 'decode' && (
-              <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{fillLtr(builder.upload.errors[view.problem.error], { mb: uploadLimitMb(MAX_RECEIPT_FILE_BYTES) })}</span>
               </p>
             )}
             {view.problem?.kind === 'spacing' && view.problem.reason === 'noRoom' && (
-              <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{r.spacing.noRoom}</span>
               </p>
             )}
-            {view.multiPage && <p className="rounded-[2px] bg-news px-3 py-2 text-sm text-ink-soft">{r.multiPage}</p>}
-            {view.dpi !== null && view.problem?.kind !== 'decode' && <p className="text-sm font-medium">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>}
+            {view.multiPage && <p className={noteCls('info')}>{r.multiPage}</p>}
+            {view.dpi !== null && view.problem?.kind !== 'decode' && <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>}
             {view.lowDpi && view.problem?.kind !== 'decode' && (
-              <p role="status" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+              <p role="status" className={noteCls('warning')}>
                 {staff.lowDpi}
               </p>
             )}
@@ -279,6 +279,6 @@ export const ReceiptCard = memo(function ReceiptCard({ card, view, onFormat, onT
           <SheetSketch format={card.format} spacing={card.spacing} turn={card.turn} previewUrl={previewUrl} />
         </div>
       </div>
-    </li>
+    </Card>
   );
 });

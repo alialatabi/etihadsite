@@ -21,8 +21,9 @@ describe('RestoreSkeleton', () => {
 
   it('is absolutely positioned, uses the card tokens and only pulses when motion is allowed', () => {
     expect(html).toContain('absolute inset-0');
-    expect(html).toContain('paper-card');
-    expect(html).toContain('bg-news/60');
+    expect(html).toContain('squircle');
+    expect(html).toContain('shadow-card');
+    expect(html).toContain('bg-surface-hover');
     expect(html).toContain('motion-safe:animate-pulse');
     expect(html).not.toMatch(/(^|[\s"])animate-pulse/);
   });

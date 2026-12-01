@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { btn, field } from '@/components/admin/kit';
+import { typeCls } from '@/components/curves';
 import { admin } from '@/content/ar';
 import { cn } from '@/lib/utils';
 import { deleteDesignAction, type DeleteDesignResult } from './actions';
@@ -53,8 +54,8 @@ export function DeleteDesignButton({ uploadId }: { uploadId: string }) {
         <Trash2 aria-hidden className="size-4 shrink-0" />
         {d.card.delete}
       </DialogTrigger>
-      <DialogContent dir="rtl" showCloseButton={false} className="rounded-[2px] shadow-paper ring-0">
-        <DialogTitle className="text-lg font-bold leading-snug text-ink">{d.delete.title}</DialogTitle>
+      <DialogContent dir="rtl" showCloseButton={false} className="squircle rounded-2xl p-6 shadow-raised ring-0">
+        <DialogTitle className={typeCls.h3}>{d.delete.title}</DialogTitle>
         <DialogDescription>{d.delete.body}</DialogDescription>
         {message ? (
           <p role="alert" className={cn(field.error, 'font-medium leading-normal')}>

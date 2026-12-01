@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Ltr } from '@/components/Ltr';
-import { btnCls, ctaCls, fieldCls } from '@/components/collage';
+import { btnCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { degradedUrl } from '../degraded';
 import { SummaryCard } from '../SummaryCard';
@@ -49,8 +49,8 @@ export function DetailsStep({
   const pct = Math.round(submit.progress * 100);
 
   return (
-    <div className="space-y-5">
-      {b.summary && <SummaryCard summary={b.summary} />}
+    <div className="space-y-6">
+      {b.summary && <SummaryCard summary={b.summary} tone="muted" />}
 
       <form
         noValidate
@@ -71,7 +71,7 @@ export function DetailsStep({
         <div className="space-y-2">
           <Label htmlFor={IDS.phone} className={fieldCls.label}>{builder.details.phone}</Label>
           <div dir="ltr" className="flex items-center gap-2">
-            <span id={`${IDS.phone}-prefix`} className="flex h-12 items-center rounded-[2px] border border-input bg-news px-3 text-base font-medium tabular-nums text-ink">
+            <span id={`${IDS.phone}-prefix`} className="flex h-12 items-center rounded-md border border-input bg-ground px-4 text-base font-medium tabular-nums text-ink">
               +964
             </span>
             <Input
@@ -125,19 +125,19 @@ export function DetailsStep({
           <Label htmlFor="cust-notes" className={fieldCls.label}>
             {builder.details.notes} <span className="font-normal text-ink-muted">{builder.details.notesOptional}</span>
           </Label>
-          <Textarea id="cust-notes" rows={3} className="rounded-[2px] border-input bg-white px-3 text-[16px] md:text-[16px] focus-visible:border-brand focus-visible:ring-brand/30" {...text('notes')} />
+          <Textarea id="cust-notes" rows={3} className={fieldCls.textarea} {...text('notes')} />
         </div>
 
-        <div className="flex items-start gap-3">
+        <div className="flex min-h-11 items-start gap-4">
           <input
             id="cust-marketing"
             type="checkbox"
             checked={b.marketingOptIn}
             onChange={(ev) => b.setMarketingOptIn(ev.target.checked)}
             disabled={busy}
-            className="mt-0.5 size-5 shrink-0 accent-brand"
+            className="mt-0.5 size-5 shrink-0 accent-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
-          <Label htmlFor="cust-marketing" className="font-normal leading-relaxed text-ink">
+          <Label htmlFor="cust-marketing" className="min-h-11 flex-1 items-start font-normal leading-relaxed text-ink">
             {builder.details.marketingOptIn}
           </Label>
         </div>
@@ -151,7 +151,7 @@ export function DetailsStep({
         </p>
 
         {busy && (
-          <div className="space-y-2 rounded-[2px] bg-news p-4 text-sm text-ink">
+          <div className="space-y-2 rounded-xl bg-ground p-4 text-sm text-ink">
             <p className="flex items-center gap-2 font-medium">
               <LoaderCircle className="size-4 animate-spin" aria-hidden />
               <span aria-hidden="true">{submit.phase === 'uploading' ? common.status.uploading : common.status.processing}</span>
@@ -166,15 +166,15 @@ export function DetailsStep({
         )}
 
         {submit.phase === 'failed' && submit.message && (
-          <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+          <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             {submit.message}
           </p>
         )}
 
         {submit.phase === 'degraded' && (
-          <div role="alert" className="space-y-3 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-4 text-ink">
-            <h4 className="font-heading font-bold">{builder.degraded.title}</h4>
+          <div role="alert" className="space-y-4 rounded-xl bg-brand-tint p-4 text-ink">
+            <h4 className={typeCls.h3}>{builder.degraded.title}</h4>
             <p className="text-sm">{builder.degraded.body}</p>
             <div className="flex flex-wrap gap-2">
               {wa && (
@@ -195,7 +195,7 @@ export function DetailsStep({
           </div>
         )}
 
-        <Button type="submit" disabled={busy} className={cn(ctaCls('lg'), '-rotate-1 hover:rotate-0 disabled:rotate-0')}>
+        <Button type="submit" disabled={busy} className={ctaCls('lg')}>
           {builder.details.submit}
         </Button>
       </form>

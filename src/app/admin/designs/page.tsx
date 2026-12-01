@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ImageOff, Phone } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, StatTile, btn, segment } from '@/components/admin/kit';
+import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, StatTile, btn } from '@/components/admin/kit';
 import { PendingSubmit } from '@/components/admin/PendingSubmit';
 import { ORDERS_LIST_CAP, UNORDERED_DESIGN_DAYS } from '@/config/defaults';
 import { admin, common } from '@/content/ar';
@@ -155,7 +155,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
         <Panel title={d.alerts} bodyClassName="!p-0 pt-3">
           <ul className="divide-y divide-line">
             {summary.alerts.map((a) => (
-              <li key={`${a.ipKey}-${a.day}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+              <li key={`${a.ipKey}-${a.day}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
                 <Ltr className="text-[16px] font-bold text-ink">{a.ip}</Ltr>
                 <Pill tone="warn">
                   <Ltr>{a.count}</Ltr> {count(a.count, common.plural.design)}
@@ -183,7 +183,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
         <Panel title={d.blocked} bodyClassName="!p-0 pt-3">
           <ul className="divide-y divide-line">
             {blocks.map((b) => (
-              <li key={b.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+              <li key={b.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
                 <Ltr className="text-[16px] font-bold text-ink">{b.ip}</Ltr>
                 <span className="text-[14px] font-medium text-ink-muted">{formatBaghdad(b.createdAt)}</span>
                 <div className="ms-auto flex flex-wrap items-center gap-2">
@@ -234,7 +234,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
       {pages > 1 ? (
         <nav className="flex items-center justify-between gap-4">
           {pageNo > 1 ? (
-            <Link href={href(pageNo - 1)} className={segment(false)}>
+            <Link href={href(pageNo - 1)} className={btn.outline}>
               <ArrowRight aria-hidden className="size-5" />
               {d.prev}
             </Link>
@@ -245,7 +245,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
             {pageNo} / {pages}
           </Ltr>
           {pageNo < pages ? (
-            <Link href={href(pageNo + 1)} className={segment(false)}>
+            <Link href={href(pageNo + 1)} className={btn.outline}>
               {d.next}
               <ArrowLeft aria-hidden className="size-5" />
             </Link>

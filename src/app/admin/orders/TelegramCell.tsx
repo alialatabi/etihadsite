@@ -11,12 +11,12 @@ const c = admin.orders;
 
 /**
  * Owner's decision (2026-11-21): a delivered order shows a plain GREEN check. This overrides
- * the Softy rule "green only for WhatsApp". #15803d is 5:1 on white.
+ * the Softy rule "green only for WhatsApp". `text-success` (#166534) is 7:1 on white.
  */
 export function TelegramSentMark({ markRef }: { markRef?: Ref<HTMLSpanElement> }) {
   return (
     <span ref={markRef} tabIndex={markRef ? -1 : undefined} title={c.telegramSent} className="inline-flex items-center outline-offset-2">
-      <CheckCircle2 aria-hidden className="size-6 text-[#15803d]" />
+      <CheckCircle2 aria-hidden className="size-6 text-success" />
       <span className="sr-only">{c.telegramSent}</span>
     </span>
   );
@@ -29,7 +29,7 @@ const MESSAGES: Record<Exclude<TelegramResendState['status'], 'idle' | 'sent'>, 
   not_found: c.telegramNotFound,
 };
 
-const compact = 'h-11 w-full px-1.5 text-[13px]';
+const compact = 'h-11 w-full px-1.5 text-[14px]';
 
 /**
  * Telegram cell for an order that has NOT reached Telegram: download the print PDF, or send
@@ -63,9 +63,9 @@ export function TelegramCell({
         <TelegramSentMark markRef={markRef} />
       ) : (
         <>
-          <span className="text-[13px] leading-[1.4] text-ink-muted">{reason}</span>
+          <span className="text-[14px] leading-[1.4] text-ink-muted">{reason}</span>
           {pdfPurged ? (
-            <span className="text-[13px] leading-[1.4] text-brand-ink">{c.telegramFileMissing}</span>
+            <span className="text-[14px] leading-[1.4] text-brand-ink">{c.telegramFileMissing}</span>
           ) : (
             <form action={action} className="flex flex-col gap-2">
               <input type="hidden" name="orderId" value={orderId} />
@@ -79,7 +79,7 @@ export function TelegramCell({
           )}
         </>
       )}
-      <p role="status" aria-live="polite" className="text-[13px] leading-[1.4] text-brand-ink empty:hidden">
+      <p role="status" aria-live="polite" className="text-[14px] leading-[1.4] text-brand-ink empty:hidden">
         {message}
       </p>
     </div>
