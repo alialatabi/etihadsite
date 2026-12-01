@@ -3,6 +3,7 @@
 import { common } from '@/content/ar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { fieldCls } from '@/components/curves';
 
 /** One size input (label, number box, cm unit): the builder and the staff cards differ only in `inputClassName`. */
 export function SizeField({
@@ -24,7 +25,7 @@ export function SizeField({
 }) {
   return (
     <div className="flex-1 space-y-2">
-      <Label htmlFor={id} className="text-[15px] font-bold text-ink">
+      <Label htmlFor={id} className={fieldCls.label}>
         {label}
       </Label>
       <div className="flex items-center gap-2">

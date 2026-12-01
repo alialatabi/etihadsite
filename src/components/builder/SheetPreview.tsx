@@ -2,7 +2,7 @@ import { memo, useId } from 'react';
 import { builder } from '@/content/ar';
 import { A4_UM } from '@/lib/units';
 import { CountLabel } from './labels';
-import { tagCls } from '@/components/collage';
+import { chipCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { ProtectedFrame } from './protect';
 import { placementRotated, placementSize } from '@/lib/layout';
@@ -40,7 +40,7 @@ export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, cla
     <div className={protect ? 'relative' : cn('relative', className)}>
       <svg
         viewBox={`0 0 ${A4_UM.widthUm} ${A4_UM.heightUm}`}
-        className="block h-auto w-full bg-white shadow-paper"
+        className="block h-auto w-full bg-white shadow-raised"
         role="img"
         aria-label={builder.preview.sheet}
         preserveAspectRatio="xMidYMid meet"
@@ -83,12 +83,12 @@ export const SheetPreview = memo(function SheetPreview({ layout, previewUrl, cla
         )}
       </svg>
       {!layout && (
-        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-ink-muted">
           {emptyText ?? builder.preview.empty}
         </p>
       )}
       {layout && !hideBadge && (
-        <span className={cn(tagCls('navy'), 'absolute bottom-2 start-2')}>
+        <span className={cn(chipCls('ink'), 'absolute bottom-2 start-2')}>
           <CountLabel n={layout.countPerSheet} /> {builder.preview.perSheet}
         </span>
       )}
