@@ -61,11 +61,29 @@ describe.each([
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it('sets the state, revalidates and goes back to the page, keeping the search', async () => {
-    expect(await redirected(action(form({ phone: PHONE, q: '0770 123' })))).toBe('/admin/designs/phones?q=0770+123');
+  it('sets the state, revalidates and goes back to the same list: view, filters and page, rebuilt from validated values', async () => {
+    expect(await redirected(action(form({ phone: PHONE, back: 'view=ip&q=0770+123&usage=heavy&page=3' })))).toBe(
+      '/admin/designs/phones?view=ip&q=0770+123&usage=heavy&page=3',
+    );
+    expect(await redirected(action(form({ phone: PHONE })))).toBe('/admin/designs/phones');
     expect(aiSetLeadBlocked).toHaveBeenCalledWith(PHONE, blocked);
     expect(revalidatePath).toHaveBeenCalledWith('/admin/designs/phones');
     expect(revalidatePath).toHaveBeenCalledWith('/admin/designs');
+  });
+
+  it('a hostile back value cannot redirect elsewhere or inject a parameter', async () => {
+    const to = await redirected(action(form({ phone: PHONE, back: 'evil=1&redirect=https://x.example&state=bogus&page=-4&q=%0d%0a' })));
+    expect(to.startsWith('/admin/designs/phones')).toBe(true);
+    expect(to).not.toContain('x.example');
+    expect(to).not.toContain('evil');
+    expect(to).not.toContain('bogus');
+    expect(await redirected(action(form({ phone: PHONE, back: 'x'.repeat(5000) })))).toBe('/admin/designs/phones');
+  });
+
+  it('a notice keeps the list the owner was on', async () => {
+    expect(await redirected(action(form({ phone: '12', back: 'view=ip&usage=today' })))).toBe('/admin/designs/phones?view=ip&usage=today&error=invalid');
+    aiSetLeadBlocked.mockRejectedValue(new Error('x'));
+    expect(await redirected(action(form({ phone: PHONE, back: 'state=blocked&page=2' })))).toBe('/admin/designs/phones?state=blocked&page=2&error=failed');
   });
 
   it('a storage without the method is a notice, not a crash', async () => {

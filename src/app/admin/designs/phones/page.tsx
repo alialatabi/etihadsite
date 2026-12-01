@@ -1,23 +1,35 @@
 import Link from 'next/link';
-import { ArrowRight, PhoneOff, Search } from 'lucide-react';
-import { Ltr } from '@/components/Ltr';
+import { redirect } from 'next/navigation';
+import { ArrowRight, PhoneOff, SearchX } from 'lucide-react';
 import { fillLtr } from '@/components/fill-ltr';
-import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, btn, field } from '@/components/admin/kit';
-import { PendingSubmit } from '@/components/admin/PendingSubmit';
-import { cardCls } from '@/components/curves';
-import { admin, common } from '@/content/ar';
+import { AdminPageHeader, EmptyState, InfoStrip, btn } from '@/components/admin/kit';
+import { DEFAULT_SETTINGS } from '@/config/defaults';
+import { admin } from '@/content/ar';
+import { phonesList as L } from '@/content/ar/phones-list';
 import { requireAdmin } from '@/lib/auth/guard';
 import { formatPhoneLocal } from '@/lib/parse/phone';
 import { count } from '@/lib/plural';
 import { getSettings } from '@/lib/settings';
+import { shopDayKey } from '@/lib/shop-time';
 import { getStorage } from '@/lib/storage';
-import type { AiBlock, AiLeadRecord } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import { formatBaghdad } from '../../_lib';
-import { blockIpAction, blockPhoneAction, unblockIpAction, unblockPhoneAction } from '../actions';
+import type { AiBlock, AiLeadRecord, AiPhoneDay, AiUsageRow, StorageAdapter, WhatsappMessage } from '@/lib/types';
 import { listAiBlocks } from '../blocks';
-import { WhatsappButton, WhatsappPickerProvider } from '../../orders/WhatsappPicker';
-import { PHONES_LIST_CAP, PHONES_PATH, parsePhonesParams } from '../phones-params';
+import { buildIpEntries, buildPhoneEntries, heavyDailyThreshold, windowStart } from '../heavy';
+import { chipCounts, matchIps, matchPhones, stateAndUsage, type PhonesFilter } from '../phones-filter';
+import {
+  PHONES_FALLBACK_LIMIT,
+  PHONES_LOAD_CAP,
+  PHONES_PAGE_SIZE,
+  PHONES_PATH,
+  parsePhonesParams,
+  phonesHref,
+  phonesQuery,
+} from '../phones-params';
+import { WhatsappPickerProvider } from '../../orders/WhatsappPicker';
+import { IpCard } from './IpCard';
+import { PhoneCard } from './PhoneCard';
+import { PhonesFilterBar } from './PhonesFilterBar';
+import { PhonesPager } from './PhonesPager';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,38 +38,124 @@ const p = d.phones;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
+interface LoadedLeads {
+  leads: AiLeadRecord[];
+  /** False = the phone tables are missing or the call failed (the notice says so). */
+  ready: boolean;
+  /** More leads exist than were loaded; `cap` is the most the call could return. */
+  capped: boolean;
+  cap: number;
+}
+
 /**
- * The phone numbers customers gave at the phone gate, newest activity first. A storage without the phone tables
- * (migration not applied yet) or a failing call shows an empty list and a notice, never an error page.
- * A phone is never logged.
+ * Every lead (newest activity first), paged by the adapter up to the cap. A storage without `aiListAllLeads` (an older
+ * adapter) falls back to its short list so the page still lists; a missing table or a failing call is an empty list
+ * and a notice, never an error page. A phone is never logged and no error text is shown.
  */
-async function loadLeads(search: string): Promise<{ leads: AiLeadRecord[]; ready: boolean }> {
-  const storage = getStorage();
-  if (!storage.aiListLeads) return { leads: [], ready: false };
+async function loadLeads(storage: StorageAdapter): Promise<LoadedLeads> {
   try {
-    const leads = await storage.aiListLeads({ limit: PHONES_LIST_CAP, ...(search ? { search } : {}) });
-    return { leads, ready: true };
+    if (storage.aiListAllLeads) {
+      const r = await storage.aiListAllLeads(PHONES_LOAD_CAP);
+      return { leads: r.leads, ready: true, capped: r.capped, cap: PHONES_LOAD_CAP };
+    }
+    if (storage.aiListLeads) {
+      const leads = await storage.aiListLeads({ limit: PHONES_FALLBACK_LIMIT });
+      return { leads, ready: true, capped: leads.length >= PHONES_FALLBACK_LIMIT, cap: PHONES_FALLBACK_LIMIT };
+    }
   } catch {
-    return { leads: [], ready: false };
+    // below
+  }
+  return { leads: [], ready: false, capped: false, cap: 0 };
+}
+
+/** A missing method and a failed call are the same here: null = "could not count", never "no usage". */
+async function loadPhoneDays(storage: StorageAdapter, since: string): Promise<AiPhoneDay[] | null> {
+  if (!storage.aiPhoneDays) return null;
+  try {
+    return await storage.aiPhoneDays(since);
+  } catch {
+    return null;
   }
 }
 
+async function loadUsageRows(storage: StorageAdapter, since: string): Promise<AiUsageRow[] | null> {
+  if (!storage.aiUsage) return null;
+  try {
+    return await storage.aiUsage(since, 'image');
+  } catch {
+    return null;
+  }
+}
+
+/** The WhatsApp messages for the picker and the daily limit the heavy rule reads; a failing settings read never breaks the list. */
+async function loadSettings(): Promise<{ messages: WhatsappMessage[]; perIpDailyLimit: number }> {
+  try {
+    const s = await getSettings();
+    return { messages: s.whatsappMessages ?? [], perIpDailyLimit: s.ai.perIpDailyLimit };
+  } catch {
+    return { messages: [], perIpDailyLimit: DEFAULT_SETTINGS.ai.perIpDailyLimit };
+  }
+}
+
+/**
+ * The people who use the AI designer, as cards: a view of phones (default) or of IPs, one search box for both, the
+ * filters, 24 cards a page. Heavy users come first and their card is red (see `heavy.ts` for the rule and for why a
+ * phone's count never comes from its IPs). Search and filters run here, on the loaded leads, never in the browser.
+ */
 export default async function PhonesPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
-  const { q, search, error } = parsePhonesParams(await searchParams);
+  const { echo, page, error, sinceIso, untilIso, active, detailCount } = parsePhonesParams(await searchParams);
+  const storage = getStorage();
 
-  const [{ leads, ready }, blocks, messages] = await Promise.all([
-    loadLeads(search),
+  // ONE shop day for everything: the phone counts and the IP counts must cover the same window.
+  const today = shopDayKey(new Date());
+  const since = windowStart(today);
+  const [loaded, blocks, settings, usageRows, phoneDays] = await Promise.all([
+    loadLeads(storage),
     listAiBlocks().catch((): AiBlock[] => []),
-    // The saved WhatsApp messages for the picker; a failing settings read never breaks the list.
-    getSettings().then(
-      (s) => s.whatsappMessages ?? [],
-      (): never[] => [],
-    ),
+    loadSettings(),
+    loadUsageRows(storage, since),
+    loadPhoneDays(storage, since),
   ]);
-  const blockedKeys = new Set(blocks.map((b) => b.ipKey));
+
+  const inputs = { leads: loaded.leads, blocks, usageRows, phoneDays, today, perIpDailyLimit: settings.perIpDailyLimit };
+  const phones = buildPhoneEntries(inputs);
+  const ips = buildIpEntries(inputs);
+  const isIp = echo.view === 'ip';
+
+  // A usage that could not be counted gives no marks; its filter is ignored rather than hiding everything.
+  const usageKnown = isIp ? usageRows !== null : phoneDays !== null;
+  const filter: PhonesFilter = { echo, sinceIso, untilIso, usageKnown };
+
+  const total = isIp ? ips.length : phones.length;
+  const phoneBase = isIp ? [] : matchPhones(phones, ips, filter);
+  const ipBase = isIp ? matchIps(ips, filter) : [];
+  const counts = chipCounts(isIp ? ipBase : phoneBase);
+  const phoneList = isIp ? [] : stateAndUsage(phoneBase, filter);
+  const ipList = isIp ? stateAndUsage(ipBase, filter) : [];
+  const shown = isIp ? ipList.length : phoneList.length;
+
+  // A page past the end (rows left the list since the link was made): the last page instead.
+  const pages = Math.max(1, Math.ceil(shown / PHONES_PAGE_SIZE));
+  if (page > pages) redirect(phonesHref(echo, { page: pages }));
+  const from = (page - 1) * PHONES_PAGE_SIZE;
+  const back = phonesQuery(echo, { page });
+
+  // What the exact filters from a card's link are called (the IP text, the local phone).
+  const exact = {
+    ...(echo.ip ? { ip: ips.find((i) => i.ipKey === echo.ip)?.ips[0] ?? echo.ip.slice(0, 8) } : {}),
+    ...(echo.phone ? { phone: formatPhoneLocal(echo.phone) } : {}),
+  };
+
   const notice =
-    error === 'invalid' ? p.invalid : error === 'failed' ? p.blockFailed : error === 'notReady' || !ready ? p.notReady : null;
+    error === 'invalid' ? p.invalid : error === 'failed' ? p.blockFailed : error === 'notReady' || !loaded.ready ? p.notReady : null;
+  const noneAtAll = !active && total === 0;
+  const clear = (
+    <Link href={PHONES_PATH} prefetch={false} className={btn.outline}>
+      {d.filters.clear}
+    </Link>
+  );
+  const unit = isIp ? <>{count(shown, L.ipPlural)}</> : <>{count(shown, p.phonePlural)}</>;
 
   return (
     <section className="flex flex-col gap-6">
@@ -79,128 +177,66 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
 
-      <Panel>
-        <form method="get" action={PHONES_PATH} role="search" aria-label={p.searchLabel} className="flex flex-wrap items-end gap-3">
-          <label className="flex min-w-0 flex-1 basis-60 flex-col gap-1.5">
-            <span className={field.label}>{p.searchLabel}</span>
-            <input
-              type="search"
-              name="q"
-              dir="ltr"
-              defaultValue={q}
-              maxLength={30}
-              inputMode="numeric"
-              placeholder={p.searchPlaceholder}
-              enterKeyHint="search"
-              className={cn(
-                field.input,
-                'w-full min-w-0 border text-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
-              )}
-            />
-          </label>
-          <button type="submit" className={btn.ink}>
-            <Search aria-hidden className="size-5" />
-            {p.searchSubmit}
-          </button>
-          {q ? (
-            <Link href={PHONES_PATH} className={btn.outline}>
-              {p.searchClear}
-            </Link>
-          ) : null}
-        </form>
-      </Panel>
-
-      {leads.length >= PHONES_LIST_CAP ? (
+      {loaded.ready && (phoneDays === null || usageRows === null) ? (
         <div role="status">
-          <InfoStrip>
-            {fillLtr(p.capped, { n: PHONES_LIST_CAP, unit: <>{count(PHONES_LIST_CAP, p.phonePlural)}</> })}
-          </InfoStrip>
+          <InfoStrip>{L.usageFailed}</InfoStrip>
         </div>
       ) : null}
 
-      {leads.length === 0 ? (
-        <EmptyState icon={PhoneOff} title={p.empty} />
+      {loaded.capped ? (
+        <div role="status">
+          <InfoStrip>{fillLtr(p.capped, { n: loaded.cap, unit: <>{count(loaded.cap, p.phonePlural)}</> })}</InfoStrip>
+        </div>
+      ) : null}
+
+      {noneAtAll ? null : (
+        <PhonesFilterBar
+          echo={echo}
+          counts={counts}
+          usageKnown={usageKnown}
+          detailCount={detailCount}
+          threshold={heavyDailyThreshold(settings.perIpDailyLimit)}
+          exact={exact}
+        />
+      )}
+
+      {active && shown > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p role="status" className="text-[15px] font-medium text-ink-muted">
+            {fillLtr(L.found, { n: shown, unit })}
+          </p>
+          {clear}
+        </div>
+      ) : null}
+
+      {shown === 0 ? (
+        noneAtAll ? (
+          <EmptyState icon={PhoneOff} title={isIp ? L.emptyIp : p.empty} />
+        ) : (
+          <EmptyState icon={SearchX} title={L.noResult}>
+            <p>{L.noResultHint}</p>
+            <div className="mt-3">{clear}</div>
+          </EmptyState>
+        )
       ) : (
-        <WhatsappPickerProvider messages={messages}>
-          <ul className="flex flex-col gap-4">
-            {leads.map((lead) => (
-              <li key={lead.phone} className={cn(cardCls('white', 'sm'), 'flex flex-col gap-4')}>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Ltr className="text-[18px] font-bold text-ink">{formatPhoneLocal(lead.phone)}</Ltr>
-                  {lead.blocked ? <Pill tone="warn">{p.blockedBadge}</Pill> : <Pill>{p.activeBadge}</Pill>}
-                  <Pill tone="info">
-                    <Ltr>{lead.designs}</Ltr> {count(lead.designs, common.plural.design)}
-                  </Pill>
-                </div>
-
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2">
-                  <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-ink-muted">{p.columns.firstSeen}:</dt>
-                    <dd className="font-medium text-ink">{formatBaghdad(lead.firstAt)}</dd>
-                  </div>
-                  <div className="flex flex-wrap gap-x-2">
-                    <dt className="text-ink-muted">{p.columns.lastSeen}:</dt>
-                    <dd className="font-medium text-ink">{formatBaghdad(lead.lastAt)}</dd>
-                  </div>
-                </dl>
-
-                <div className="flex flex-col gap-2">
-                  <h2 className="text-[15px] font-bold text-ink-soft">{p.columns.ips}</h2>
-                  {lead.ips.length === 0 ? (
-                    <p className="text-[15px] text-ink-muted">{p.noIps}</p>
-                  ) : (
-                    <ul className="divide-y divide-line rounded-md ring-1 ring-line">
-                      {lead.ips.map((ip) => (
-                        <li key={ip.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                          <Ltr className="text-[16px] font-bold text-ink">{ip.ip || ip.ipKey.slice(0, 8)}</Ltr>
-                          <span className="text-[14px] font-medium text-ink-muted">
-                            {fillLtr(p.ipCount, { n: ip.count, unit: <>{count(ip.count, p.timesPlural)}</> })}
-                          </span>
-                          <span className="text-[14px] font-medium text-ink-muted">
-                            {p.ipLast}: {formatBaghdad(ip.lastAt)}
-                          </span>
-                          <div className="ms-auto flex flex-wrap items-center gap-2">
-                            <Link href={`/admin/designs?ip=${ip.ipKey}`} className={btn.outline}>
-                              {d.view}
-                            </Link>
-                            {blockedKeys.has(ip.ipKey) ? (
-                              <form action={unblockIpAction}>
-                                <input type="hidden" name="ipKey" value={ip.ipKey} />
-                                <PendingSubmit className={btn.outline}>{d.unblock}</PendingSubmit>
-                              </form>
-                            ) : (
-                              <form action={blockIpAction}>
-                                <input type="hidden" name="ipKey" value={ip.ipKey} />
-                                <input type="hidden" name="ip" value={ip.ip} />
-                                <PendingSubmit className={btn.danger}>{d.block}</PendingSubmit>
-                              </form>
-                            )}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="text-[14px] leading-normal text-ink-muted">{p.ipsNote}</p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/admin/designs?phone=${lead.phone}`} className={btn.outline}>
-                    {p.viewDesigns}
-                  </Link>
-                  <WhatsappButton order={{ phone: lead.phone }} className="w-auto" />
-                  <form action={lead.blocked ? unblockPhoneAction : blockPhoneAction} className="ms-auto">
-                    <input type="hidden" name="phone" value={lead.phone} />
-                    <input type="hidden" name="q" value={q} />
-                    <PendingSubmit className={lead.blocked ? btn.outline : btn.danger}>
-                      {lead.blocked ? p.unblockPhone : p.blockPhone}
-                    </PendingSubmit>
-                  </form>
-                </div>
-              </li>
-            ))}
+        <WhatsappPickerProvider messages={settings.messages}>
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {isIp
+              ? ipList.slice(from, from + PHONES_PAGE_SIZE).map((e) => (
+                  <li key={e.ipKey} className="min-w-0">
+                    <IpCard entry={e} back={back} />
+                  </li>
+                ))
+              : phoneList.slice(from, from + PHONES_PAGE_SIZE).map((e) => (
+                  <li key={e.phone} className="min-w-0">
+                    <PhoneCard entry={e} back={back} />
+                  </li>
+                ))}
           </ul>
         </WhatsappPickerProvider>
       )}
+
+      <PhonesPager echo={echo} page={page} pages={pages} />
     </section>
   );
 }

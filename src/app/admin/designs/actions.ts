@@ -7,7 +7,7 @@ import { DESIGN_DELETE_MIN_AGE_MS } from '@/config/defaults';
 import { requireAdmin } from '@/lib/auth/guard';
 import { getStorage } from '@/lib/storage';
 import { ID_RE, uploadMetaPath, uploadPath } from '@/lib/storage/paths';
-import { phonesHref } from './phones-params';
+import { parseBack, phonesHref } from './phones-params';
 import { IP_KEY_RE } from './summary';
 
 /** 64 hex = the keyed hash of an IP. '' (a site-only usage row) is rejected on purpose. */
@@ -38,27 +38,29 @@ const phoneSchema = z.object({ phone: z.string().regex(/^964[0-9]{10}$/) });
 /**
  * Blocks or unblocks one phone (never its IPs). The phones page stays the same page: a bad phone, a storage
  * without the phone tables (migration not applied) or a storage error comes back as `?error=…` for a notice.
- * The phone is never logged. `q` is the page's search, kept so the list does not jump back to all numbers.
+ * The phone is never logged. `back` is the list the owner was on (view, search, filters, page): it is rebuilt from
+ * validated values only (never used as typed), so the list does not jump back to all numbers and a hostile value
+ * cannot open a redirect.
  */
 async function setPhoneBlocked(formData: FormData, blocked: boolean): Promise<void> {
   await requireAdmin();
-  const q = formData.get('q');
-  const search = typeof q === 'string' ? q : '';
+  const rawBack = formData.get('back');
+  const { echo, page } = parseBack(typeof rawBack === 'string' ? rawBack : undefined);
   const parsed = phoneSchema.safeParse({ phone: formData.get('phone') });
-  if (!parsed.success) redirect(phonesHref(search, 'invalid'));
+  if (!parsed.success) redirect(phonesHref(echo, { page, error: 'invalid' }));
 
   const storage = getStorage();
-  if (!storage.aiSetLeadBlocked) redirect(phonesHref(search, 'notReady'));
+  if (!storage.aiSetLeadBlocked) redirect(phonesHref(echo, { page, error: 'notReady' }));
   let ok = true;
   try {
     await storage.aiSetLeadBlocked(parsed.data.phone, blocked);
   } catch {
     ok = false; // no detail on purpose: the error text of a storage call can carry the phone
   }
-  if (!ok) redirect(phonesHref(search, 'failed'));
+  if (!ok) redirect(phonesHref(echo, { page, error: 'failed' }));
   revalidatePath('/admin/designs/phones');
   revalidatePath('/admin/designs');
-  redirect(phonesHref(search));
+  redirect(phonesHref(echo, { page }));
 }
 
 export async function blockPhoneAction(formData: FormData): Promise<void> {
