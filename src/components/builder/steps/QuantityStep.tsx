@@ -261,10 +261,20 @@ function ResultBlock({ b }: { b: BuilderApi }) {
   );
 }
 
-function PriceRow({ label, children, strong }: { label: ReactNode; children: ReactNode; strong?: boolean }) {
+function PriceRow({
+  label,
+  children,
+  strong,
+  labelClassName,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  strong?: boolean;
+  labelClassName?: string;
+}) {
   return (
     <div className={cn('flex items-baseline justify-between gap-4 py-2', strong ? 'text-lg font-bold text-ink' : 'text-sm text-ink')}>
-      <dt className={strong ? undefined : 'text-ink-muted'}>{label}</dt>
+      <dt className={cn(!strong && 'text-ink-muted', labelClassName)}>{label}</dt>
       <dd className={strong ? 'shrink-0 text-end' : 'text-end'}>{children}</dd>
     </div>
   );
@@ -286,7 +296,7 @@ function PriceBox({ b }: { b: BuilderApi }) {
   return (
     <Card as="section" tone="muted" size="sm" aria-live="polite" className="space-y-2">
       <dl className="divide-y divide-line">
-        <PriceRow label={builder.quantity.unitPrice}>
+        <PriceRow label={builder.quantity.unitPrice} labelClassName="shrink-0">
           {p.unitPriceIqd !== null ? (
             <span className="flex flex-wrap items-baseline justify-end gap-x-2">
               {p.discountPercent > 0 && p.unitBaseIqd !== null && (

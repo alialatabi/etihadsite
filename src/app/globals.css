@@ -230,6 +230,11 @@
 .surface-dark [data-slot]:focus-visible {
   --tw-ring-color: var(--dark-text);
 }
+/* An option reached with the arrow keys: the pale highlight alone is 1.09:1, so add an inset navy outline. */
+[data-slot=select-item][data-highlighted] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
 /* Unlayered so it beats the kit's `focus-visible:outline-ink` utility: a navy outline on navy would be invisible. */
 .surface-dark :focus-visible {
   outline-color: var(--dark-text);

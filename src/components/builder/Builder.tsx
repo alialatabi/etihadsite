@@ -181,7 +181,8 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
             {b.stepId === 'details' && <DetailsStep b={b} submit={sub.state} onSubmit={handleSubmit} />}
 
             <div className={cn('mt-8 border-t border-line', !hasNav && 'hidden')} aria-hidden />
-            <div ref={navRowRef} className={cn('mt-6 flex items-center justify-between gap-3', !hasNav && 'hidden')}>
+            {/* Always in the layout (zero height when it has no buttons): the float observer needs a box that can intersect. */}
+            <div ref={navRowRef} className={cn('flex items-center justify-between gap-3', hasNav ? 'mt-6' : 'mt-0')}>
               {/* While a try runs (counted and paid) the page stays on the progress: no Back. */}
               {showBack ? (
                 <Button type="button" variant="outline" className={btnCls('outline')} onClick={b.back}>

@@ -137,7 +137,7 @@ export function DetailsStep({
             disabled={busy}
             className="mt-0.5 size-5 shrink-0 accent-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
-          <Label htmlFor="cust-marketing" className="font-normal leading-relaxed text-ink">
+          <Label htmlFor="cust-marketing" className="min-h-11 flex-1 items-start font-normal leading-relaxed text-ink">
             {builder.details.marketingOptIn}
           </Label>
         </div>

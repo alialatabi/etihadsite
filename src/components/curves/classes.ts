@@ -95,11 +95,11 @@ export function btnCls(variant: keyof typeof BTN_VARIANT = 'ink'): string {
  */
 export const fieldCls = {
   input:
-    'h-12 rounded-md border-input bg-white px-4 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px]',
+    'h-12 rounded-md border-input bg-white px-4 text-[16px] md:text-[16px] text-ink placeholder:text-ink-muted focus-visible:border-ink focus-visible:ring-[3px]',
   select:
     'w-full rounded-md border-input bg-white px-4 text-[16px] text-ink data-[size=default]:h-12 focus-visible:border-ink focus-visible:ring-[3px]',
   textarea:
-    'rounded-md border-input bg-white px-4 py-3 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px]',
+    'rounded-md border-input bg-white px-4 py-3 text-[16px] md:text-[16px] text-ink placeholder:text-ink-muted focus-visible:border-ink focus-visible:ring-[3px]',
   label: 'text-[15px] font-semibold leading-normal text-ink',
   hint: 'text-[14px] leading-[1.4] text-ink-muted',
   error: 'text-[14px] leading-[1.4] text-brand-ink',

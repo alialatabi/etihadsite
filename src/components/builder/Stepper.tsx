@@ -25,7 +25,6 @@ export function Stepper({ b }: { b: BuilderApi }) {
                 className={cn(
                   'flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-pill px-1 text-xs focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-row sm:gap-2 sm:text-sm',
                   current ? 'font-bold text-ink' : 'font-medium text-ink-muted',
-                  !reachable && 'opacity-60',
                 )}
               >
                 <StepNumber size="sm" n={i + 1} tone={current ? 'ink' : done ? 'done' : 'white'} />
