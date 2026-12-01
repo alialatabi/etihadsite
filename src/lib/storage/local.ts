@@ -19,6 +19,7 @@ import type {
   AiGenerationRecord,
   AiKind,
   AiLeadRecord,
+  AiPhoneDay,
   AiReserveResult,
   AiUsageRow,
   AnalyticsEvent,
@@ -649,6 +650,28 @@ export class LocalStorage implements StorageAdapter {
     }
     const list = (await this.readAiList<AiLeadRecord>("leads")).filter((l) => digits === "" || l.phone.includes(digits));
     return list.sort((x, y) => cmp(y.lastAt, x.lastAt) || cmp(x.phone, y.phone)).slice(0, limit).map(sortedIps);
+  }
+
+  /** The phones page: every lead, newest activity first then phone asc, at most `max` (hard ceiling 20000); `capped` = more existed. */
+  async aiListAllLeads(max: number): Promise<{ leads: AiLeadRecord[]; capped: boolean }> {
+    const limit = Math.min(Math.floor(max), 20_000);
+    if (!(limit >= 1)) return { leads: [], capped: false };
+    const list = (await this.readAiList<AiLeadRecord>("leads")).sort((x, y) => cmp(y.lastAt, x.lastAt) || cmp(x.phone, y.phone));
+    return { leads: list.slice(0, limit).map(sortedIps), capped: list.length > limit };
+  }
+
+  /** Each phone's own customer designs per stored shop day since `sinceDay` (no staff designs, no phone-less rows). */
+  async aiPhoneDays(sinceDay: string): Promise<AiPhoneDay[]> {
+    if (!AI_DAY_RE.test(sinceDay)) throw new Error("Invalid day");
+    const counts = new Map<string, AiPhoneDay>();
+    for (const g of await this.readAiList<AiGenerationRecord>("generations")) {
+      if (typeof g.phone !== "string" || g.phone === "" || g.staffId || g.day < sinceDay) continue;
+      const k = `${g.day}|${g.phone}`;
+      const row = counts.get(k);
+      if (row) row.count += 1;
+      else counts.set(k, { phone: g.phone, day: g.day, count: 1 });
+    }
+    return [...counts.values()].sort((x, y) => cmp(x.day, y.day) || cmp(x.phone, y.phone));
   }
 
   async aiGetLead(phone: string): Promise<AiLeadRecord | null> {

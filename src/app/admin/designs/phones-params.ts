@@ -7,6 +7,8 @@ import { normaliseDigits } from '@/lib/parse/digits';
 export const PHONES_PATH = '/admin/designs/phones';
 /** Most numbers listed on the page (the newest ones). */
 export const PHONES_LIST_CAP = 200;
+/** Most leads the phones page loads in one go (newest first); a notice shows when more exist. */
+export const PHONES_LOAD_CAP = 5000;
 /** Longest search text kept. */
 export const MAX_PHONE_QUERY_LENGTH = 30;
 

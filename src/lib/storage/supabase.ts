@@ -27,6 +27,7 @@ import type {
   AiKind,
   AiLeadIp,
   AiLeadRecord,
+  AiPhoneDay,
   AiReserveResult,
   AiUsageRow,
   AnalyticsEvent,
@@ -257,6 +258,10 @@ function rowToLead(r: Record<string, unknown>): AiLeadRecord {
 
 /** Most leads one aiListLeads call returns, whatever the caller asks. */
 const LEADS_MAX = 500;
+/** Ceiling of aiListAllLeads, whatever the caller asks. */
+const LEADS_ALL_MAX = 20_000;
+/** Requests one leadPaged read may make (a runaway guard: 20000 rows at 1000 a page is 21). */
+const MAX_LEAD_PAGES = 100;
 /** The ai_generations columns added by later migrations (staff, then phone): an unknown one is retried without. */
 const OPTIONAL_GENERATION_COLUMNS = ['instructions', 'staff_id', 'phone'] as const;
 
@@ -943,6 +948,61 @@ export class SupabaseStorage implements StorageAdapter {
     const rows = (await res.json().catch(() => null)) as Record<string, unknown>[] | null;
     if (!Array.isArray(rows)) throw new Error('[supabase] ai_leads list: unexpected answer');
     return rows.map(rowToLead);
+  }
+
+  /**
+   * Every row of a phone-gate select, page after page (limit/offset, `order` in the path must be total so no row is
+   * skipped or repeated). The next page starts after the rows actually received and only an EMPTY page (or `want`
+   * rows) ends the read, so a server cap below PAGE_ROWS cannot cut the list short. Errors go through leadReq (no body,
+   * no URL: a phone can be in either).
+   */
+  private async leadPaged(what: string, path: string, want = Number.POSITIVE_INFINITY): Promise<Record<string, unknown>[]> {
+    const rows: Record<string, unknown>[] = [];
+    for (let pages = 0; rows.length < want; pages += 1) {
+      if (pages >= MAX_LEAD_PAGES) throw new Error(`[supabase] ${what} -> page ceiling`);
+      const limit = Math.min(PAGE_ROWS, want - rows.length);
+      const res = await this.leadReq(what, `${path}&limit=${limit}&offset=${rows.length}`, { timeoutMs: OBJECT_TIMEOUT_MS });
+      const page = (await res.json().catch(() => null)) as Record<string, unknown>[] | null;
+      if (!Array.isArray(page)) throw new Error(`[supabase] ${what}: unexpected answer`);
+      if (page.length === 0) break;
+      rows.push(...page);
+    }
+    return rows;
+  }
+
+  /** The phones page: every lead newest first, at most `max` (ceiling LEADS_ALL_MAX). `capped` = a lead past `max` exists. */
+  async aiListAllLeads(max: number): Promise<{ leads: AiLeadRecord[]; capped: boolean }> {
+    const limit = Math.min(Math.floor(max), LEADS_ALL_MAX);
+    if (!(limit >= 1)) return { leads: [], capped: false };
+    // One row past the limit tells "exactly limit" from "more".
+    const rows = await this.leadPaged('ai_leads all', '/rest/v1/ai_leads?select=*,ai_lead_ips(*)&order=last_at.desc,phone.asc', limit + 1);
+    const seen = new Set<string>();
+    const leads: AiLeadRecord[] = [];
+    for (const r of rows) {
+      const lead = rowToLead(r);
+      if (seen.has(lead.phone)) continue; // a row can shift between pages while leads change
+      seen.add(lead.phone);
+      leads.push(lead);
+    }
+    return { leads: leads.slice(0, limit), capped: leads.length > limit };
+  }
+
+  /** Each phone's own customer designs per stored shop day since `sinceDay` (phone set, no staff account). */
+  async aiPhoneDays(sinceDay: string): Promise<AiPhoneDay[]> {
+    if (!DAY_RE.test(sinceDay)) throw new Error('Invalid day');
+    const rows = await this.leadPaged(
+      'ai_generations phone days',
+      `/rest/v1/ai_generations?select=phone,day&phone=not.is.null&staff_id=is.null&day=gte.${sinceDay}&order=day.asc,id.asc`,
+    );
+    const counts = new Map<string, AiPhoneDay>();
+    for (const r of rows) {
+      if (typeof r.phone !== 'string' || r.phone === '' || typeof r.day !== 'string') continue;
+      const k = `${r.day}|${r.phone}`;
+      const row = counts.get(k);
+      if (row) row.count += 1;
+      else counts.set(k, { phone: r.phone, day: r.day, count: 1 });
+    }
+    return [...counts.values()].sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : x.phone < y.phone ? -1 : x.phone > y.phone ? 1 : 0));
   }
 
   /** An invalid phone is null without a request. Throws on an outage (never null for an error). */
