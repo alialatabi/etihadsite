@@ -17,6 +17,7 @@ import { ID_RE } from '@/lib/storage/paths';
 import type { OrderDesignRecord, OrderRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { formatBaghdad, isPdfPurged, orderPriceView, telegramLabel } from '../../_lib';
+import { backQuery } from '../filters';
 import { StatusForm } from './StatusForm';
 import { noteCls } from '@/components/curves';
 
@@ -57,11 +58,11 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ updated?: string }>;
+  searchParams: Promise<{ updated?: string; back?: string | string[] }>;
 }) {
   await requireAdmin();
   const { orderId } = await params;
-  const { updated } = await searchParams;
+  const { updated, back } = await searchParams;
   if (!ID_RE.test(orderId)) notFound();
   const o = await getStorage().getOrder(orderId);
   if (!o) notFound();
@@ -70,13 +71,15 @@ export default async function OrderDetailPage({
   const pdfPurged = isPdfPurged(o.createdAt, (await getSettings()).retentionDays);
   const designs = designsOf(o);
   const multi = o.designs !== undefined;
+  /** The list this page was opened from (validated again here); '' = plain /admin. */
+  const listQuery = backQuery(back);
 
   return (
     <section>
       <AdminPageHeader
         title={<Ltr>{o.displayNo}</Ltr>}
         actions={
-          <Link href="/admin" className={btn.outline}>
+          <Link href={listQuery ? `/admin?${listQuery}` : '/admin'} prefetch={false} className={btn.outline}>
             <ArrowRight aria-hidden className="size-5" />
             {d.back}
           </Link>
@@ -232,7 +235,7 @@ export default async function OrderDetailPage({
 
         <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
           <Panel title={d.status} className="order-first lg:order-none">
-            <StatusForm orderId={o.orderId} status={o.status} />
+            <StatusForm orderId={o.orderId} status={o.status} back={listQuery} />
           </Panel>
 
           <Panel title={d.preview}>

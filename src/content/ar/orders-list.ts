@@ -28,8 +28,8 @@ export const ordersList = {
   /** {n} = result count, {unit} = the plural of «طلب». Shown when a search or filter is active. */
   found: 'لقينا {n} {unit}',
   /** No order matches the search or the filters (there are orders, though). */
-  noResult: 'ماكو طلبات تطابق هذا البحث.',
-  noResultHint: 'غيّر كلمة البحث أو امسح الفلاتر.',
+  noResult: 'ماكو طلبات تطابق البحث أو الفلاتر.',
+  noResultHint: 'غيّر البحث أو الفلاتر، أو امسحها كلها.',
   /** Pager name and «{page} / {pages}» reading for a screen reader. */
   pager: 'الصفحات',
   pageOf: 'صفحة {page} من {pages}',

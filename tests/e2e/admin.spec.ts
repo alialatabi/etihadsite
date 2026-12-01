@@ -286,3 +286,85 @@ test('admin: orders list search, status chips, no-result state, paging and the n
   await chips.getByRole('link').first().click();
   await expect(page.locator('[role=status][tabindex="-1"]')).toBeEmpty();
 });
+
+async function adminLogin(page: import('@playwright/test').Page) {
+  await page.goto('/admin/login');
+  await page.getByLabel(admin.login.password).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: admin.login.submit }).click();
+  await expect(page).toHaveURL(/\/admin\/?$/);
+}
+
+test('admin: Back keeps the filter form honest, and an order page returns to the list it was opened from', async ({ page }) => {
+  const { json } = newestOrder();
+  const displayNo: string = json.displayNo;
+  const was = json.status as string;
+  await adminLogin(page);
+
+  // A submit is a document navigation: on Back the browser must not put the submitted values over the page's own.
+  await page.goto('/admin');
+  await page.locator('summary').click();
+  await page.locator('select[name=material]').selectOption('plastic');
+  await page.getByRole('searchbox', { name: ordersList.search }).fill('abc');
+  await page.getByRole('button', { name: admin.designs.filters.submit }).click();
+  await expect(page).toHaveURL(/material=plastic/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/material=|q=/);
+  await expect(page.locator('select[name=material]')).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: ordersList.search })).toHaveValue('');
+
+  // Details from a filtered list: the order page's back link returns to that very list.
+  await page.goto(`/admin?status=${was}&q=${encodeURIComponent(displayNo)}`);
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: displayNo }) });
+  await card.getByRole('link', { name: whatsapp.details }).click();
+  await expect(page).toHaveURL(/\/admin\/orders\/[^?]+\?back=/);
+  await page.getByRole('link', { name: admin.detail.back }).click();
+  await expect(page).toHaveURL(new RegExp(`status=${was}`));
+  await expect(page).toHaveURL(/q=/);
+  await expect(page.getByRole('searchbox', { name: ordersList.search })).toHaveValue(displayNo);
+});
+
+test('admin: two saves in flight under a status filter: every card that left is confirmed', async ({ page }) => {
+  await adminLogin(page);
+  const statuses = ['new', 'printing', 'done', 'cancelled'] as const;
+  let from: (typeof statuses)[number] | '' = '';
+  for (const s of statuses) {
+    await page.goto(`/admin?status=${s}`);
+    if ((await page.locator('article').count()) >= 2) {
+      from = s;
+      break;
+    }
+  }
+  test.skip(from === '', 'needs two orders of one status in data-e2e');
+  const to = from === 'done' ? 'cancelled' : 'done';
+
+  const articles = page.locator('article');
+  const nos: string[] = [];
+  for (let i = 0; i < 2; i++) nos.push((await articles.nth(i).locator('h2 a').innerText()).trim());
+
+  // Hold the action answers back, so the second save starts before the first one is answered.
+  await page.route(/\/admin(\?|$)/, async (route) => {
+    if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  const cardOf = (no: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: no }) });
+  for (const no of nos) {
+    const card = cardOf(no);
+    await card.getByLabel(admin.detail.status, { exact: true }).selectOption(to);
+    await card.getByRole('button', { name: admin.orders.changeStatus }).click();
+  }
+  const note = page.locator('[role=status][tabindex="-1"]');
+  for (const no of nos) {
+    await expect(note).toContainText(fill(ordersList.statusSavedGone, { no }));
+    await expect(cardOf(no)).toHaveCount(0);
+  }
+  await page.unroute(/\/admin(\?|$)/);
+
+  // Put the statuses back.
+  for (const no of nos) {
+    await page.goto(`/admin?status=${to}&q=${encodeURIComponent(no)}`);
+    const card = cardOf(no);
+    await card.getByLabel(admin.detail.status, { exact: true }).selectOption(from);
+    await card.getByRole('button', { name: admin.orders.changeStatus }).click();
+    await expect(cardOf(no)).toHaveCount(0);
+  }
+});

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { governorates } from '@/content/ar/governorates';
 import {
   MAX_ORDER_QUERY_LENGTH,
+  backQuery,
   ordersHref,
   ordersQuery,
   parseOrderFilters,
@@ -158,5 +159,19 @@ describe('ordersQuery / ordersHref', () => {
     const back = parseOrderFilters(Object.fromEntries(url.searchParams));
     expect(back.echo).toEqual(e);
     expect(back.page).toBe(2);
+  });
+});
+
+describe('backQuery', () => {
+  it('rebuilds the list query from validated values only', () => {
+    expect(backQuery('status=new&page=2&material=plastic')).toBe('status=new&material=plastic&page=2');
+    expect(backQuery(['status=done', 'status=new'])).toBe('status=done');
+    expect(backQuery('q=%D8%B2&evil=1&or=(a)')).toBe('q=%D8%B2');
+  });
+
+  it('nothing, junk and hostile values give no list state', () => {
+    for (const bad of [undefined, '', 'https://evil.example/', '//evil.example', 'javascript:alert(1)', 'status=bogus&page=-3&gov=x', 'a'.repeat(2001)]) {
+      expect(backQuery(bad as string | undefined), String(bad)).toBe('');
+    }
   });
 });

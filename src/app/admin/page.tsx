@@ -70,6 +70,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const messages = settings.whatsappMessages ?? [];
   const now = new Date();
   const noOrdersAtAll = !active && result.total === 0;
+  /** This list's own query: an order opened from here returns to it. */
+  const listQuery = ordersQuery(echo, { page });
   const clear = (
     <Link href="/admin" prefetch={false} className={btn.outline}>
       {admin.designs.filters.clear}
@@ -92,7 +94,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
       ) : null}
 
       {/* Keyed by the list being shown: a note about an order must not follow the owner to another filter or page. A refresh after a save keeps the key (same query); a redirect to the last page changes it, which the note's own sessionStorage copy covers. */}
-      <OrdersNoticeProvider key={ordersQuery(echo, { page })} ids={orders.map((o) => o.orderId)} renderedAt={now.getTime()}>
+      <OrdersNoticeProvider key={listQuery} ids={orders.map((o) => o.orderId)} renderedAt={now.getTime()}>
         {orders.length === 0 ? (
           noOrdersAtAll ? (
             <EmptyState title={admin.orders.empty} />
@@ -107,7 +109,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
             <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {orders.map((o) => (
                 <li key={o.orderId} className="min-w-0">
-                  <OrderCard o={o} pdfPurged={isPdfPurged(o.createdAt, retentionDays, now)} />
+                  <OrderCard o={o} pdfPurged={isPdfPurged(o.createdAt, retentionDays, now)} listQuery={listQuery} />
                 </li>
               ))}
             </ul>

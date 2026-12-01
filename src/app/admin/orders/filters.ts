@@ -104,6 +104,18 @@ export function ordersQuery(f: OrderFilterEcho, opts: { page?: number; status?: 
   return p.toString();
 }
 
+/**
+ * The list query (no leading `?`) that the order page was reached from, carried in its `back` parameter. Rebuilt
+ * through {@link parseOrderFilters} and {@link ordersQuery}, never used as typed: only known, validated values
+ * survive, so a hostile `back` can neither open a redirect nor inject a parameter. '' = no list state (plain /admin).
+ */
+export function backQuery(back: string | string[] | undefined): string {
+  const raw = first(back);
+  if (!raw || raw.length > 2000) return '';
+  const f = parseOrderFilters(Object.fromEntries(new URLSearchParams(raw)));
+  return ordersQuery(f.echo, { page: f.page });
+}
+
 /** `/admin` plus the query of {@link ordersQuery}. */
 export function ordersHref(f: OrderFilterEcho, opts: { page?: number; status?: '' | OrderStatus } = {}): string {
   const q = ordersQuery(f, opts);

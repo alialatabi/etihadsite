@@ -564,14 +564,12 @@ export class SupabaseStorage implements StorageAdapter {
       // An empty page, but still with the exact total (PostgREST `limit=0` answers `[]` with Content-Range */total).
       const res = await this.req(`/rest/v1/orders?select=order_id&limit=0${filter}`, {
         headers: { Prefer: 'count=exact' },
-        timeoutMs: OBJECT_TIMEOUT_MS,
       });
       return { rows: [], total: totalFromContentRange(res) };
     }
     const res = await this.req(`/rest/v1/orders?select=record&order=created_at.desc,order_id.desc${filter}`, {
       headers: { Range: `${from}-${from + limit - 1}`, 'Range-Unit': 'items', Prefer: 'count=exact' },
       allowStatus: 416,
-      timeoutMs: OBJECT_TIMEOUT_MS,
     });
     const total = totalFromContentRange(res);
     if (res.status === 416) {

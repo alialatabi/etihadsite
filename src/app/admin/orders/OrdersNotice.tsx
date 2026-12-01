@@ -3,7 +3,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { fillLtr } from '@/components/fill-ltr';
 import { ordersList } from '@/content/ar/orders-list';
-import { cn } from '@/lib/utils';
 import {
   NOTICE_STORE_KEY,
   parseStored,
@@ -75,7 +74,7 @@ export function OrdersNoticeProvider({
   const focusedOrder = useRef<string | null>(null);
   const noteRef = useRef<HTMLDivElement>(null);
   const takeFocus = useRef(false);
-  const [note, setNote] = useState<GoneNotice | null>(null);
+  const [notes, setNotes] = useState<readonly GoneNotice[]>([]);
 
   // Which card holds focus: the last focus event decides (a card that is removed fires no useful blur).
   useEffect(() => {
@@ -105,19 +104,19 @@ export function OrdersNoticeProvider({
     });
     pending.current.clear();
     writeStore([]);
-    const last = r.gone[r.gone.length - 1];
-    if (!last) return;
+    // Two saves in flight can leave the list in one refresh: every order that left is confirmed, not only the last one.
+    if (r.gone.length === 0) return;
     takeFocus.current = r.focus;
-    setNote(last);
+    setNotes(r.gone);
   }, [renderedAt, ids]);
 
   // The note is in the DOM now: move focus to it when the card that held focus is gone.
   useEffect(() => {
-    if (note && takeFocus.current) {
+    if (notes.length > 0 && takeFocus.current) {
       takeFocus.current = false;
       noteRef.current?.focus();
     }
-  }, [note]);
+  }, [notes]);
 
   const api = useMemo<NoticeApi>(
     () => ({
@@ -133,18 +132,22 @@ export function OrdersNoticeProvider({
 
   return (
     <NoticeContext.Provider value={api}>
-      {/* The live region is always mounted (a region added together with its text is often not announced). */}
+      {/* The live region is always rendered and never display:none (a region that is out of the accessibility tree, or added together with its text, is often not announced): empty it is visually hidden, with notes it is the visible box. */}
       <div
         ref={noteRef}
         role="status"
         aria-live="polite"
+        aria-atomic="true"
         tabIndex={-1}
-        className={cn(
-          'squircle rounded-xl bg-white px-4 py-3 text-[15px] font-medium leading-normal text-ink ring-1 ring-line empty:hidden',
-          'focus:outline-solid focus:outline-[3px] focus:outline-offset-2 focus:outline-ink',
-        )}
+        className={
+          notes.length > 0
+            ? 'squircle flex flex-col gap-1 rounded-xl bg-white px-4 py-3 text-[15px] font-medium leading-normal text-ink ring-1 ring-line focus:outline-solid focus:outline-[3px] focus:outline-offset-2 focus:outline-ink'
+            : 'sr-only'
+        }
       >
-        {note ? fillLtr(TEXT[note.kind], { no: note.no }) : null}
+        {notes.map((n) => (
+          <p key={n.orderId}>{fillLtr(TEXT[n.kind], { no: n.no })}</p>
+        ))}
       </div>
       {children}
     </NoticeContext.Provider>

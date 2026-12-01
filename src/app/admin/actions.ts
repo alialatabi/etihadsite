@@ -9,6 +9,7 @@ import { clientIpFromHeaders, limiters } from '@/lib/rate-limit';
 import { getStorage } from '@/lib/storage';
 import { ID_RE } from '@/lib/storage/paths';
 import { ORDER_STATUSES, type OrderStatus } from '@/lib/types';
+import { backQuery } from './orders/filters';
 import { parseSettingsForm } from './settings/parse-form';
 
 export async function loginAction(formData: FormData): Promise<void> {
@@ -34,7 +35,9 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
   if (!ID_RE.test(orderId) || !isOrderStatus(status)) redirect('/admin');
   await getStorage().updateOrder(orderId, { status });
   revalidatePath('/admin');
-  redirect(`/admin/orders/${orderId}?updated=1`);
+  // The list the owner came from (page, chip, search, filters), rebuilt from validated values; absent = the plain URL.
+  const back = backQuery(String(formData.get('back') ?? ''));
+  redirect(`/admin/orders/${orderId}?updated=1${back ? `&back=${encodeURIComponent(back)}` : ''}`);
 }
 
 export interface SettingsFormState {

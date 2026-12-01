@@ -385,3 +385,47 @@ describe('the note for a card that left the list', () => {
     for (let i = 0; i < 3; i++) expect(out).toContain(`data-order-id="${ids(i)}"`);
   });
 });
+
+describe('review fixes', () => {
+  it('the search form turns autocomplete off (Back must not put old values over the page)', async () => {
+    orders = many(3);
+    expect(await html()).toMatch(/<form[^>]*role="search"[^>]*autoComplete="off"|<form[^>]*autoComplete="off"[^>]*role="search"/i);
+  });
+
+  it('the status chips wrap instead of scrolling sideways, so the current one is always on screen', async () => {
+    orders = many(3);
+    const out = await html({ status: 'done' });
+    const nav = out.slice(out.indexOf('<nav'), out.indexOf('</nav>'));
+    expect(nav).toContain('flex-wrap');
+    expect(nav).not.toContain('overflow-x-auto');
+  });
+
+  it('the dates get their own row below the selects until lg, and stack under 360px', async () => {
+    orders = many(3);
+    const out = await html({ from: '2026-11-01' });
+    expect(out).toContain('sm:grid-cols-3 lg:grid-cols-5');
+    expect(out).toContain('grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:col-span-3 lg:col-span-2');
+  });
+
+  it('a status or a date range with no result does not talk about a search word', async () => {
+    orders = many(5);
+    for (const sp of [{ status: 'done' }, { status: 'done', from: '2020-01-01', to: '2020-02-01' }] as Array<Record<string, string>>) {
+      const out = await html(sp);
+      expect(out).toContain(ordersList.noResult);
+      expect(ordersList.noResult + ordersList.noResultHint).not.toContain('كلمة');
+    }
+  });
+
+  it('the live region is visually hidden (not display:none) while it holds no note', async () => {
+    orders = many(3);
+    const out = await html();
+    const region = /<div[^>]*role="status"[^>]*aria-live="polite"[^>]*>/.exec(out)?.[0] ?? '';
+    expect(region).toContain('class="sr-only"');
+    expect(region).not.toContain('hidden');
+  });
+
+  it('the size of an order stays in one piece', async () => {
+    orders = many(1);
+    expect(await html()).toMatch(/<bdi dir="ltr" class="tabular-nums inline-block">[^<]*×[^<]*<\/bdi>/);
+  });
+});

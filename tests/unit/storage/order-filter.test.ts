@@ -10,6 +10,9 @@ import type { OrderRecord } from "@/lib/types";
 import { makeOrder } from "../accounting/fixtures";
 
 const re = (p: string) => new RegExp(p, "ius");
+/** The optional tashkeel/tatweel run after every Arabic letter of a pattern: U+0640, U+064B-065F, U+0670. */
+const MARKS = `[${String.fromCharCode(0x640, 0x64b)}-${String.fromCharCode(0x65f, 0x670)}]*`;
+const cp = (...codes: number[]) => String.fromCodePoint(...codes);
 const hits = (query: string, stored: string) => re(searchPattern(query)).test(stored);
 
 describe("searchPattern: variants", () => {
@@ -77,13 +80,15 @@ describe("searchPattern: hostile input", () => {
 
   it("no metacharacter, quote, comma, parenthesis or backslash can reach the pattern; it always compiles", () => {
     for (const h of hostile) {
-      const p = searchPattern(h);
+      const raw = searchPattern(h);
+      // the one fixed optional-marks class is the only repetition there is: take it out, nothing else may repeat
+      const p = raw.split(MARKS).join("");
       expect(p, h).not.toMatch(FORBIDDEN);
       // `+` only ever follows a space; `[` only opens a class made of plain letters or digits.
       expect(p.replace(/ \+/g, ""), h).not.toContain("+");
       expect(p.replace(/\[[^\][]+\]/g, ""), h).not.toMatch(/[[\]]/);
-      expect(() => re(p), h).not.toThrow();
-      expect(() => encodeURIComponent(p), h).not.toThrow();
+      expect(() => re(raw), h).not.toThrow();
+      expect(() => encodeURIComponent(raw), h).not.toThrow();
     }
   });
 
@@ -206,7 +211,7 @@ describe("orderFilterQuery (exact PostgREST parameters)", () => {
     const p = searchPattern("0770");
     expect(q({ search: "0770" })).toBe(
       `&or=${encodeURIComponent(
-        `(record->customer->>name.imatch."${p}",record->>displayNo.imatch."${p}",record->customer->>phone.like."*770*")`,
+        `(record->customer->>name.imatch."${p}",record->>displayNo.imatch."${p}",record->customer->>phone.like."964*770*")`,
       )}`,
     );
   });
@@ -279,5 +284,191 @@ describe("matchesOrderFilter", () => {
 
   it("an invalid filter matches nothing", () => {
     expect(m(base(), { status: "x" as never })).toBe(false);
+  });
+});
+
+describe("searchPattern: tashkeel and tatweel in the STORED text, Kurdish letters", () => {
+  const tashkeel = "م" + cp(0x64f) + "حم" + cp(0x651) + "د كريم"; // damma on meem, shadda on meem
+  const tatweel = "مح" + cp(0x640) + "مد";
+
+  it("a name stored with marks is found by its plain letters and by its own exact text", () => {
+    expect(hits("محمد", tashkeel)).toBe(true);
+    expect(hits(tashkeel, tashkeel)).toBe(true);
+    expect(hits("محمد كريم", tashkeel)).toBe(true);
+    expect(hits("محمد", tatweel)).toBe(true);
+    expect(hits(tatweel, tatweel)).toBe(true);
+    expect(hits("محمد", "محمود")).toBe(false);
+    expect(hits("محمد", "مح" + "x" + "مد")).toBe(false);
+  });
+
+  it("the marks run follows Arabic letters only, never digits, Latin letters, dashes or spaces", () => {
+    expect(searchPattern("a-1 b")).toBe("a-[1" + cp(0x661, 0x6f1) + "] +b");
+    expect(searchPattern("ب")).toBe("ب" + MARKS);
+  });
+
+  it("the marks do not count towards the 50 characters, and a longer text is a prefix search", () => {
+    const withMarks = ("ا" + cp(0x64e)).repeat(50);
+    expect(searchPattern(withMarks)).toBe(searchPattern("ا".repeat(50)));
+    expect(searchPattern("ا".repeat(60))).toBe(searchPattern("ا".repeat(50)));
+    expect(searchPattern("ا".repeat(60))).not.toBe(searchPattern("ا".repeat(49)));
+  });
+
+  it("Persian/Kurdish yeh and keheh match the Arabic yeh and kaf, both ways", () => {
+    const farsiYeh = cp(0x6cc);
+    const keheh = cp(0x6a9);
+    expect(hits("علي", "عل" + farsiYeh)).toBe(true);
+    expect(hits("عل" + farsiYeh, "علي")).toBe(true);
+    expect(hits("كريم", keheh + "ر" + farsiYeh + "م")).toBe(true);
+    expect(hits(keheh + "ريم", "كريم")).toBe(true);
+    expect(hits("كريم", "حريم")).toBe(false);
+  });
+
+  it.each(["اأإآٱ", "هة", "يىئ" + String.fromCharCode(0x6cc), "وؤ", "ك" + String.fromCharCode(0x6a9)])(
+    "every member of the class %s finds every other member, and nothing else",
+    (set) => {
+      for (const q of set) {
+        for (const s of set) expect(hits(`س${q}م`, `س${s}م`), `${q}/${s}`).toBe(true);
+        expect(hits(`س${q}م`, "سبم"), q).toBe(false);
+      }
+    },
+  );
+
+  it("all ten digits, typed in any of the three scripts, give the same class", () => {
+    for (let d = 0; d < 10; d++) {
+      const forms = [0x30, 0x660, 0x6f0].map((base) => String.fromCharCode(base + d));
+      for (const typed of forms) expect(searchPattern(typed), typed).toBe(`[${forms.join("")}]`);
+    }
+  });
+
+  it("other Kurdish and Persian letters are literals, never wildcards", () => {
+    for (const ch of "گچپڤژڕڵۆێە") {
+      expect(searchPattern(ch), ch).toBe(ch + MARKS);
+      expect(hits(`س${ch}م`, `س${ch}م`), ch).toBe(true);
+      expect(hits(`س${ch}م`, "سبم"), ch).toBe(false);
+    }
+  });
+});
+
+describe("searchPattern and resolveOrderFilter: pasted text", () => {
+  const LRE = cp(0x202a);
+  const PDF = cp(0x202c);
+  const LRM = cp(0x200e);
+  const RLM = cp(0x200f);
+  const FSI = cp(0x2066);
+  const PDI = cp(0x2069);
+
+  it("direction marks at the edges are removed: a pasted number finds its order", () => {
+    expect(searchPattern(LRM + "EP-261201-A002")).toBe(searchPattern("EP-261201-A002"));
+    expect(searchPattern(FSI + "EP-261201-A002" + PDI)).toBe(searchPattern("EP-261201-A002"));
+    expect(searchPattern(RLM + "احمد")).toBe(searchPattern("احمد"));
+    expect(searchPattern(LRM)).toBe("");
+    expect(searchPattern(LRM + "." + RLM)).toBe("");
+    expect(resolveOrderFilter({ search: LRM })).toBeNull();
+  });
+
+  it("a pasted phone with direction marks or other separators gives the same digits", () => {
+    for (const t of [
+      LRE + "+964 770 123 4567" + PDF,
+      LRM + "+9647701234567",
+      FSI + "+964 770 123 4567" + PDI,
+      "0770.123.4567",
+      "0770/1234567",
+      "0770" + cp(0x2013) + "1234567", // en dash
+      "770" + cp(0x2011) + "123" + cp(0x2011) + "4567", // non-breaking hyphens
+      "+9640770 123 4567", // a 0 kept after the country code
+      "+964 (0) 770 123 4567",
+    ]) {
+      expect(resolveOrderFilter({ search: t })?.search?.phoneDigits, t).toBe("7701234567");
+    }
+  });
+
+  it("a punctuation mark at either end of the text does not demand a character there; inside it is still a wildcard", () => {
+    expect(searchPattern("#EP-261201-ABCD")).toBe(searchPattern("EP-261201-ABCD"));
+    expect(searchPattern("علي.")).toBe(searchPattern("علي"));
+    expect(searchPattern("(احمد)")).toBe(searchPattern("احمد"));
+    expect(searchPattern("a,b")).toBe("a.b");
+    expect(searchPattern("a.")).toBe("a");
+    expect(searchPattern("-a-")).toBe("-a-");
+    expect(hits("علي.", "احمد علي")).toBe(true);
+  });
+
+  it("ZWNJ (inside Kurdish and Persian names) is not an invisible mark: a name with it is still found", () => {
+    const zwnj = cp(0x200c);
+    expect(hits("a" + zwnj + "b", "a" + zwnj + "b")).toBe(true);
+    expect(hits("ab", "a" + zwnj + "b")).toBe(false);
+  });
+
+  it("the last digits of a phone that start with 964 are not mistaken for the country code", () => {
+    for (const t of ["9645", cp(0x669, 0x666, 0x664, 0x665), "96 45"]) {
+      expect(resolveOrderFilter({ search: t })?.search?.phoneDigits, t).toBe("9645");
+    }
+    expect(resolveOrderFilter({ search: "96451" })?.search?.phoneDigits).toBe("96451");
+    // the start every stored phone has (and a bare country code) is no phone search at all
+    for (const t of ["964", "+964", "00964", "9647", "96477", "07"]) {
+      expect(resolveOrderFilter({ search: t })?.search?.phoneDigits, t).toBe("");
+    }
+    expect(resolveOrderFilter({ search: "0770" })?.search?.phoneDigits).toBe("770");
+  });
+});
+
+describe("matchesOrderFilter: more search cases", () => {
+  const phoneOrder = (phone: string): OrderRecord => ({
+    ...makeOrder({ id: "order-0000-base", createdAt: "2026-12-01T09:00:00.000Z" }),
+    displayNo: "EP-261201-ABCD",
+    customer: { name: "x", phone, governorate: "بغداد", district: "د", landmark: "ل" },
+  });
+  const named = (name: string): OrderRecord => ({
+    ...phoneOrder("9647701234567"),
+    customer: { name, phone: "9647701234567", governorate: "بغداد", district: "د", landmark: "ل" },
+  });
+  const m = (o: OrderRecord, search: string) => {
+    const r = resolveOrderFilter({ search });
+    return r ? matchesOrderFilter(o, r) : false;
+  };
+
+  it("only the part of the phone after 964 is searched: 0964, 647 and 0647 do not match every order", () => {
+    const a = phoneOrder("9647701234567");
+    const b = phoneOrder("9647811112222");
+    for (const t of ["0964", "647", "0647", "964 647"]) {
+      expect(m(a, t), t).toBe(false);
+      expect(m(b, t), t).toBe(false);
+    }
+    const end = phoneOrder("9647701239645");
+    expect(m(end, "9645")).toBe(true);
+    expect(m(b, "9645")).toBe(false);
+    expect(m(a, "+964 770 123 4567")).toBe(true);
+    expect(m(a, "0770.123.4567")).toBe(true);
+  });
+
+  it("a stored name with tashkeel or tatweel is found, by its plain letters and by its exact text", () => {
+    const tashkeel = "م" + cp(0x64f) + "حم" + cp(0x651) + "د كريم";
+    const o = named(tashkeel);
+    expect(m(o, "محمد")).toBe(true);
+    expect(m(o, tashkeel)).toBe(true);
+    expect(m(o, "كريم")).toBe(true);
+    expect(m(named("محمود"), "محمد")).toBe(false);
+  });
+
+  it("the wildcard matches one code point (an emoji) and a newline, as in Postgres", () => {
+    expect(m(named("a" + cp(0x1f600) + "b"), "a,b")).toBe(true); // needs the `u` flag
+    expect(m(named("a\nb"), "a,b")).toBe(true); // needs the `s` flag
+    expect(m(named("a" + cp(0x1f600) + cp(0x1f600) + "b"), "a,b")).toBe(false);
+  });
+});
+
+describe("the request line stays short", () => {
+  it("50 Arabic letters (the cap) plus every filter fit in 8000 characters", () => {
+    const base = "https://abcdefghijklmnopqrst.supabase.co/rest/v1/orders?select=record&order=created_at.desc,order_id.desc";
+    const r = resolveOrderFilter({
+      search: "ا".repeat(100),
+      status: "printing",
+      material: "plastic",
+      governorate: "ذي قار",
+      telegram: "unsent",
+      since: "2026-11-30T21:00:00.000Z",
+      until: "2026-12-01T21:00:00.000Z",
+    });
+    if (!r) throw new Error("null");
+    expect(base.length + orderFilterQuery(r).length).toBeLessThan(8000);
   });
 });

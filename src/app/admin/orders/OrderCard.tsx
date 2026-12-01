@@ -41,9 +41,10 @@ function Fact({ label, children, wide }: { label: string; children: React.ReactN
  * No red button here: `btn.primary` is the one
  * red action of a view and /admin has none.
  */
-export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean }) {
+export function OrderCard({ o, pdfPurged, listQuery = '' }: { o: OrderRecord; pdfPurged: boolean; listQuery?: string }) {
   const pv = orderPriceView(o);
-  const orderHref = `/admin/orders/${o.orderId}`;
+  // The order page's back link returns to this very list (page, chip, search, filters): `listQuery` is its query string.
+  const orderHref = listQuery ? `/admin/orders/${o.orderId}?back=${encodeURIComponent(listQuery)}` : `/admin/orders/${o.orderId}`;
   const phone = o.customer.phone;
 
   return (
@@ -81,7 +82,8 @@ export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean
                 <Ltr>{o.designs.length}</Ltr> {count(o.designs.length, common.plural.design)}
               </>
             ) : (
-              <Ltr>{sizeLabel(o.spec.widthUm, o.spec.heightUm)}</Ltr>
+              // One block: the size moves to the next line whole instead of breaking between its width and its height.
+              <Ltr className="inline-block">{sizeLabel(o.spec.widthUm, o.spec.heightUm)}</Ltr>
             )}
           </Fact>
           <Fact label={c.columns.sheets}>{pv.sheets === null ? c.missing : <Ltr>{pv.sheets}</Ltr>}</Fact>

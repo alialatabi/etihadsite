@@ -33,7 +33,12 @@ export async function resendTelegramAction(
   const storage = getStorage();
   const record = await storage.getOrder(orderId);
   if (!record) return { status: 'not_found' };
-  if (record.notified.telegram === 'sent') return { status: 'sent' };
+  if (record.notified.telegram === 'sent') {
+    // Delivered from elsewhere: this list is stale, and the «left the list» note above it is only settled by a refresh.
+    revalidatePath('/admin');
+    revalidatePath(`/admin/orders/${orderId}`);
+    return { status: 'sent' };
+  }
 
   const pdf = await storage.readFile(record.files.pdfPath).catch(() => null);
   if (!pdf) return { status: 'missing_file' };

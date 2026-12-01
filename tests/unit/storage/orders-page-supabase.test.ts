@@ -86,7 +86,8 @@ describe("SupabaseStorage.listOrdersPage", () => {
     );
     // nothing of the search leaves the encoded value: no raw comma, parenthesis, quote or bracket in the URL tail
     const tail = calls[0].url.slice(ORDERS.length);
-    expect(tail.slice(4)).not.toMatch(/[,"[\]\\*+ ]/);
+    // (`*` stays raw: encodeURIComponent leaves it, and inside the quoted imatch value it is only the fixed marks repetition)
+    expect(tail.slice(4)).not.toMatch(/[,"[\]\\+ ]/);
   });
 
   it("a phone-like search adds the phone clause (0770, +964 770, ٠٧٧٠ → the same digits)", async () => {
@@ -94,7 +95,7 @@ describe("SupabaseStorage.listOrdersPage", () => {
       queue.push(json([], 200, { "Content-Range": "*/0" }));
       await store().listOrdersPage({ limit: 12, offset: 0, search: t });
     }
-    for (const c of calls) expect(orParam(c.url)).toContain(`record->customer->>phone.like."*770*"`);
+    for (const c of calls) expect(orParam(c.url)).toContain(`record->customer->>phone.like."964*770*"`);
   });
 
   it("telegram unsent is its own or=, separate from the search or= (two or= parameters = AND)", async () => {
@@ -129,6 +130,14 @@ describe("SupabaseStorage.listOrdersPage", () => {
     queue.push(res);
     expect(await store().listOrdersPage({ limit: 12, offset: 120 })).toEqual({ rows: [], total: 7 });
     expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("both the page and the count use the default 10 s timeout (a hung Supabase must not hold /admin for 30 s)", async () => {
+    const spy = vi.spyOn(AbortSignal, "timeout");
+    queue.push(json([], 200, { "Content-Range": "*/0" }), json([], 200, { "Content-Range": "*/0" }));
+    await store().listOrdersPage({ limit: 12, offset: 0 });
+    await store().listOrdersPage({ limit: 0, offset: 0 });
+    expect(spy.mock.calls.map((c) => c[0])).toEqual([10_000, 10_000]);
   });
 
   it("limit 0 asks for no rows but keeps the exact total", async () => {

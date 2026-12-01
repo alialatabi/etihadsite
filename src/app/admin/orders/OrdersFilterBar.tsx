@@ -55,8 +55,8 @@ export function OrdersFilterBar({
   return (
     <Panel bodyClassName="flex flex-col gap-3 !p-3 sm:!p-4">
       <nav aria-label={L.statusNav}>
-        {/* One row on a phone that scrolls sideways inside the panel (the last chips peek out); the padding keeps the focus ring from being cut. */}
-        <div className="-mx-3 -my-1 flex gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
+        {/* The chips wrap (two rows on a phone), so the current one is always on screen and no focus ring is clipped. */}
+        <div className="flex flex-wrap gap-2">
           {chips.map((c) => {
             const selected = values.status === c.key;
             return (
@@ -75,11 +75,12 @@ export function OrdersFilterBar({
         </div>
       </nav>
 
-      {/* Keyed by the filters: a link (clear, a chip) changes the query without reloading the page, and React does not re-apply a changed defaultValue to a control that is already mounted. */}
+      {/* Keyed by the filters: a link (clear, a chip) changes the query without reloading the page, and React does not re-apply a changed defaultValue to a control that is already mounted. autoComplete off: a submit is a document navigation, and on Back the browser would otherwise put the submitted values over this page's defaultValue (a filter then hides in the closed box and rides along with the next search). */}
       <form
         key={ordersQuery(values)}
         method="get"
         action="/admin"
+        autoComplete="off"
         role="search"
         aria-label={L.label}
         className="flex flex-col gap-3"
@@ -122,7 +123,7 @@ export function OrdersFilterBar({
             <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
           </summary>
 
-          <div className="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 pt-3 sm:grid-cols-3 lg:grid-cols-5">
             <label className="flex flex-col gap-1.5">
               <span className={field.label}>{L.material}</span>
               <select name="material" defaultValue={values.material} className={CONTROL}>
@@ -156,7 +157,7 @@ export function OrdersFilterBar({
               </select>
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:col-span-3 lg:col-span-2">
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className={field.label}>{f.from}</span>
                 <input type="date" name="from" defaultValue={values.from} dir="ltr" className={cn(CONTROL, 'px-2', PICKER_FOCUS)} />

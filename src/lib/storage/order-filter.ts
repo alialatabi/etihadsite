@@ -9,7 +9,9 @@
  *
  * The text search is ONE regular expression (`searchPattern`) used by both: Postgres `imatch` on the Supabase side,
  * a case-insensitive RegExp locally. It is built character by character from a fixed alphabet, so no metacharacter,
- * quote, comma, parenthesis or backslash of the customer's text can ever reach PostgREST or Postgres.
+ * quote, comma, parenthesis or backslash of the customer's text can ever reach PostgREST or Postgres. The only
+ * repetition in it is the one fixed `MARKS` class (`[...]*`, no user text), which makes tashkeel and tatweel optional
+ * in the STORED name.
  */
 import { governorates } from "../../content/ar/governorates";
 import { MATERIALS, ORDER_STATUSES } from "../types";
@@ -21,12 +23,28 @@ export const ORDER_SEARCH_PHONE_MIN_DIGITS = 3;
 
 const TELEGRAM_VALUES: readonly string[] = ["sent", "unsent"];
 
-/** Letters people write one way or the other: a query letter matches every member of its class. */
-const LETTER_CLASSES: readonly string[] = ["اأإآٱ", "هة", "يىئ", "وؤ"];
+/**
+ * Letters people write one way or the other: a query letter matches every member of its class. The yeh class also
+ * holds the Persian/Kurdish yeh (U+06CC) and a kaf class holds the Persian/Kurdish keheh (U+06A9), which the Erbil,
+ * Sulaymaniyah and Duhok keyboards produce.
+ */
+const LETTER_CLASSES: readonly string[] = ["اأإآٱ", "هة", "يىئی", "وؤ", "كک"];
 const CLASS_OF = new Map<string, string>(LETTER_CLASSES.flatMap((set) => [...set].map((ch) => [ch, `[${set}]`] as const)));
 
 /** Tatweel, tashkeel (U+064B-065F) and the superscript alef: dropped from the query. */
 const DROPPED_RE = /[ـً-ٰٟ]/u;
+/**
+ * The same marks as an optional run after every Arabic letter of the pattern, so a name stored with tashkeel or
+ * tatweel («مُحمّد») is found by «محمد» and by its own exact text. A fixed string, no user text.
+ */
+const MARKS = "[ـً-ٰٟ]*";
+/** Most characters of the text that make the pattern (MARKS follow every Arabic letter: this keeps the request line under 8 kB). */
+const SEARCH_TOKENS_MAX = 50;
+/** Invisible direction and zero-width marks a pasted phone, order number or name carries. Not ZWNJ/ZWJ: they are part of Kurdish and Persian names. */
+const INVISIBLE_MARKS_RE = /[\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+/** Other separators people write inside a phone number; read as `-` for the phone clause only. */
+const PHONE_SEPARATORS_RE = /[./\u2010-\u2015\u2212]/g;
+const ARABIC_RE = /^\p{Script=Arabic}$/u;
 const DIGIT_RE = /^[0-9٠-٩۰-۹]$/u;
 const ALNUM_RE = /^[\p{L}\p{N}]$/u;
 const SPACE_RE = /^\s$/u;
@@ -37,17 +55,24 @@ const SPACE_RE = /^\s$/u;
  *
  *  - letters of [اأإآٱ] [هة] [يىئ] [وؤ] become their class, so «احمد» finds «أحمد»;
  *  - every digit becomes a class of its three scripts ([0٠۰]), so an order number matches whichever digits were typed;
- *  - tatweel and tashkeel are dropped;
+ *  - tatweel and tashkeel are dropped from the query, and every Arabic letter of the pattern is followed by the
+ *    optional `MARKS` run, so the same marks may sit in the stored text;
  *  - other letters and digits, and `-`, stay as they are; a run of spaces becomes ` +`;
- *  - every other character (one code point each) becomes `.`, the one-character wildcard.
+ *  - every other character (one code point each) becomes `.`, the one-character wildcard, except at the start and
+ *    the end of the text, where it is dropped (a pasted number with a mark or a trailing dot must not demand a
+ *    character there);
+ *  - invisible direction marks are removed first (see `cleanOrderSearchText`);
+ *  - at most `SEARCH_TOKENS_MAX` characters count; a longer text is a prefix search.
  *
- * The result only ever holds letters, digits, `-`, `.`, ` +` and `[...]` classes of plain letters or digits.
+ * The result only ever holds letters, digits, `-`, `.`, ` +`, `[...]` classes of plain letters or digits, and the
+ * one fixed `MARKS` class with its `*`.
  */
 export function searchPattern(text: unknown): string {
   type Token = { kind: "space" | "wild" | "lit"; src: string };
   const tokens: Token[] = [];
   let anchored = false; // at least one letter or digit
-  for (const ch of cleanSearchText(text)) {
+  for (const ch of cleanOrderSearchText(text)) {
+    if (tokens.length >= SEARCH_TOKENS_MAX) break;
     if (DROPPED_RE.test(ch)) continue;
     if (SPACE_RE.test(ch)) {
       if (tokens.length > 0 && tokens[tokens.length - 1].kind !== "space") tokens.push({ kind: "space", src: " +" });
@@ -58,10 +83,10 @@ export function searchPattern(text: unknown): string {
       tokens.push({ kind: "lit", src: `[${d}${String.fromCharCode(0x660 + d)}${String.fromCharCode(0x6f0 + d)}]` });
       anchored = true;
     } else if (CLASS_OF.has(ch)) {
-      tokens.push({ kind: "lit", src: CLASS_OF.get(ch) as string });
+      tokens.push({ kind: "lit", src: (CLASS_OF.get(ch) as string) + MARKS });
       anchored = true;
     } else if (ALNUM_RE.test(ch)) {
-      tokens.push({ kind: "lit", src: ch });
+      tokens.push({ kind: "lit", src: ARABIC_RE.test(ch) ? ch + MARKS : ch });
       anchored = true;
     } else if (ch === "-") {
       tokens.push({ kind: "lit", src: "-" });
@@ -70,12 +95,41 @@ export function searchPattern(text: unknown): string {
     }
   }
   if (!anchored) return "";
-  while (tokens.length > 0 && tokens[tokens.length - 1].kind === "space") tokens.pop();
-  return tokens.map((t) => t.src).join("");
+  // Spaces and wildcards at either end are dropped; the first and last literal stay, so the result is never empty here.
+  let from = 0;
+  let to = tokens.length;
+  while (from < to && tokens[from].kind !== "lit") from++;
+  while (to > from && tokens[to - 1].kind !== "lit") to--;
+  return tokens
+    .slice(from, to)
+    .map((t) => t.src)
+    .join("");
+}
+
+/** The search text as typed: invisible direction marks removed, control characters and lone surrogates cleaned, cut to SEARCH_TEXT_MAX. */
+function cleanOrderSearchText(raw: unknown): string {
+  return cleanSearchText(String(raw ?? "").replace(INVISIBLE_MARKS_RE, ""));
+}
+
+/**
+ * The digits of a phone-like search text for the orders search (matched inside the part of the stored phone after
+ * 964). Pasted separators (`.`, `/`, Unicode dashes) count as dashes; a 0 kept after the country code
+ * («+964 0770…») is dropped. «9645» may be the END of a phone, not a country code: phoneDigitsOf alone would eat its
+ * 964 and leave too little, so it is kept when more than 3 digits come out. A plain «964» or «9647…» (the start every
+ * stored phone has) gives no digits.
+ */
+function orderPhoneDigits(text: string): string {
+  const t = text.replace(PHONE_SEPARATORS_RE, "-");
+  let digits = phoneDigitsOf(t, ORDER_SEARCH_PHONE_MIN_DIGITS);
+  if (digits === "") {
+    const raw = phoneDigitsOf(`0${t}`, ORDER_SEARCH_PHONE_MIN_DIGITS + 1);
+    if (/^964[^7]/.test(raw)) digits = raw;
+  }
+  return digits.replace(new RegExp(`^0(?=\\d{${ORDER_SEARCH_PHONE_MIN_DIGITS}})`), "");
 }
 
 export interface ResolvedOrderFilter {
-  /** `pattern`: searchPattern of the text (never ''); `phoneDigits`: digits of a phone-like text ('' when it is not one), matched as a substring of the phone. */
+  /** `pattern`: searchPattern of the text (never ''); `phoneDigits`: digits of a phone-like text ('' when it is not one), matched as a substring of the phone after its 964. */
   search?: { pattern: string; phoneDigits: string };
   status?: OrderStatus;
   since?: Date;
@@ -117,7 +171,7 @@ export function resolveOrderFilter(f: OrderListFilter): ResolvedOrderFilter | nu
     if (typeof f.search !== "string") return null;
     const pattern = searchPattern(f.search);
     if (pattern === "") return null;
-    out.search = { pattern, phoneDigits: phoneDigitsOf(cleanSearchText(f.search), ORDER_SEARCH_PHONE_MIN_DIGITS) };
+    out.search = { pattern, phoneDigits: orderPhoneDigits(cleanOrderSearchText(f.search)) };
   }
   return out;
 }
@@ -141,7 +195,8 @@ export function orderFilterQuery(r: ResolvedOrderFilter): string {
   if (r.search) {
     const pat = `"${r.search.pattern}"`;
     const clauses = [`record->customer->>name.imatch.${pat}`, `record->>displayNo.imatch.${pat}`];
-    if (r.search.phoneDigits !== "") clauses.push(`record->customer->>phone.like."*${r.search.phoneDigits}*"`);
+    // Only the part after the country code is searched: «0964» or «647» must not match every phone.
+    if (r.search.phoneDigits !== "") clauses.push(`record->customer->>phone.like."964*${r.search.phoneDigits}*"`);
     qs += `&or=${encodeURIComponent(`(${clauses.join(",")})`)}`;
   }
   return qs;
@@ -174,7 +229,8 @@ export function matchesOrderFilter(o: OrderRecord, r: ResolvedOrderFilter): bool
   if (r.search) {
     const re = patternRegExp(r.search);
     const byText = (typeof o.customer?.name === "string" && re.test(o.customer.name)) || (typeof o.displayNo === "string" && re.test(o.displayNo));
-    const byPhone = r.search.phoneDigits !== "" && typeof o.customer?.phone === "string" && o.customer.phone.includes(r.search.phoneDigits);
+    const phone = o.customer?.phone;
+    const byPhone = r.search.phoneDigits !== "" && typeof phone === "string" && phone.startsWith("964") && phone.slice(3).includes(r.search.phoneDigits);
     if (!byText && !byPhone) return false;
   }
   return true;
