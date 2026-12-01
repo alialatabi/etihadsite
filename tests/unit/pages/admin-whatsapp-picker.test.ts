@@ -32,6 +32,7 @@ describe('PickerChoices', () => {
     const out = render([{ name: 'ترحيب', text: 'https://maps.app.goo.gl/AbCdEfGhIjKlMnOp' }]);
     expect(out.match(/\[overflow-wrap:anywhere\]/g)).toHaveLength(2);
     expect(/^<div class="([^"]*)"/.exec(out)?.[1] ?? '').toContain('min-h-0');
+    expect(/^<div class="([^"]*)"/.exec(out)?.[1] ?? '').toContain('min-w-0');
   });
 
   it('only the message list scrolls: the plain-chat link comes after it and does not shrink', () => {

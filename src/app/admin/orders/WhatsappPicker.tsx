@@ -46,7 +46,7 @@ export function PickerChoices({
   onChoose: () => void;
 }) {
   return (
-    <div className="flex min-h-0 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-col gap-3">
       {messages.length === 0 ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-[15px] leading-normal text-ink-soft">{whatsapp.dialog.empty}</p>
