@@ -165,7 +165,7 @@ export function SheetPdfPreview({
       style={{ aspectRatio: `${SHEET_ASPECT.width} / ${SHEET_ASPECT.height}` }}
       className={cn(
         'relative w-full overflow-hidden bg-white',
-        card ? 'mx-auto max-w-[280px] rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
+        card ? 'mx-auto max-w-[120px] rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
         className,
       )}
     >
@@ -182,7 +182,8 @@ export function SheetPdfPreview({
         <div
           className={cn(
             'absolute inset-0 flex items-center justify-center p-2 text-center font-sans text-ink-muted',
-            'text-sm',
+            // The card box is only 120px wide: 14px text, tight leading, long words may break, so the message fits.
+            card ? 'break-words text-[14px] leading-[1.3]' : 'text-sm',
             state === 'loading' && 'animate-pulse bg-ground',
           )}
         >

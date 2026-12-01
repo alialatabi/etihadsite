@@ -5,13 +5,20 @@ import type { OrderRecord } from '@/lib/types';
 
 let orders: OrderRecord[] = [];
 vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
-vi.mock('@/lib/storage', () => ({
-  getStorage: () => ({ listOrders: async () => orders, getOrder: async (id: string) => orders.find((o) => o.orderId === id) ?? null }),
-}));
+vi.mock('@/lib/storage', async () => {
+  const { fakeOrdersStorage } = await import('./fake-orders-storage');
+  return {
+    getStorage: () => ({
+      ...fakeOrdersStorage(() => orders),
+      getOrder: async (id: string) => orders.find((o) => o.orderId === id) ?? null,
+    }),
+  };
+});
 vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ retentionDays: 3650 }) }));
 vi.mock('@/components/admin/SheetPdfPreview', () => ({ SheetPdfPreview: () => null }));
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('notFound'); },
+  redirect: (to: string) => { throw new Error(`redirect ${to}`); },
   // OrderStatusControl refreshes the router after a failed save; static markup has no app router mounted.
   useRouter: () => ({ refresh() {} }),
 }));
@@ -61,20 +68,20 @@ const detail = async (o: OrderRecord) => {
 describe('admin order list', () => {
   it('shows «N تصاميم» for a multi order and the size for a single one', async () => {
     orders = [multi];
-    const m = renderToStaticMarkup(await OrdersPage());
+    const m = renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({}) }));
     expect(m).toContain('تصاميم');
     expect(m).not.toContain('3 × 3 سم');
     orders = [single('jpeg')];
-    expect(renderToStaticMarkup(await OrdersPage())).toContain('3 × 3 سم');
+    expect(renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({}) }))).toContain('3 × 3 سم');
   });
 
   it('a multi card has one download per design and no single-design link; a single card the old one', async () => {
     orders = [multi];
-    const m = renderToStaticMarkup(await OrdersPage());
+    const m = renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({}) }));
     for (const n of [1, 2, 3]) expect(m).toContain(`/api/admin/files/order-multi-000001/design-${n}`);
     expect(m).not.toContain('/api/admin/files/order-multi-000001/design"');
     orders = [single('png')];
-    const s = renderToStaticMarkup(await OrdersPage());
+    const s = renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({}) }));
     expect(s).toContain('/api/admin/files/order-single-00001/design"');
     expect(s).not.toContain('design-1');
   });

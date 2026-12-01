@@ -1,5 +1,6 @@
 import { test, expect, snap, newestOrder, ADMIN_PASSWORD, withLock } from './helpers';
-import { admin, common, order } from '../../src/content/ar';
+import { admin, common, fill, order } from '../../src/content/ar';
+import { ordersList } from '../../src/content/ar/orders-list';
 import { whatsapp } from '../../src/content/ar/whatsapp';
 
 // Needs at least one order in data-e2e (created by order-flow.spec.ts). That file sorts AFTER this one
@@ -205,4 +206,64 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   await expect(stored).not.toHaveValue(new RegExp(msgName));
   await expect(page.getByLabel(admin.settings.deliveryFee)).toHaveValue('5000');
   });
+});
+
+test('admin: orders list search, status chips, no-result state, paging and the note for a card that left the list', async ({ page }) => {
+  const { json } = newestOrder();
+  const displayNo: string = json.displayNo;
+  const was = json.status as string;
+  const to = was === 'done' ? 'cancelled' : 'done';
+
+  await page.goto('/admin/login');
+  await page.getByLabel(admin.login.password).fill(ADMIN_PASSWORD);
+  await page.getByRole('button', { name: admin.login.submit }).click();
+  await expect(page).toHaveURL(/\/admin\/?$/);
+
+  const cardOf = (no: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name: no }) });
+
+  // Search by order number through the form (case does not matter); the box keeps the text, one card, the result line.
+  await page.getByRole('searchbox', { name: ordersList.search }).fill(displayNo.toLowerCase());
+  await page.getByRole('button', { name: admin.designs.filters.submit }).click();
+  await expect(page).toHaveURL(/[?&]q=/);
+  await expect(cardOf(displayNo)).toHaveCount(1);
+  await expect(page.locator('article')).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: /لقينا/ })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: ordersList.search })).toHaveValue(displayNo.toLowerCase());
+
+  // A search nothing matches: its own empty state (not «no orders yet»), and the clear link brings the list back.
+  await page.getByRole('searchbox', { name: ordersList.search }).fill('zzzz-ما-موجود');
+  await page.getByRole('button', { name: admin.designs.filters.submit }).click();
+  await expect(page.getByText(ordersList.noResult)).toBeVisible();
+  await expect(page.getByText(admin.orders.empty)).toHaveCount(0);
+  await page.getByRole('link', { name: admin.designs.filters.clear }).first().click();
+  await expect(page).toHaveURL(/\/admin\/?$/);
+  await expect(page.getByRole('link', { name: displayNo })).toBeVisible();
+
+  // A status chip: only that status, the chip is the current one, the order's own card is there.
+  const chips = page.getByRole('navigation', { name: ordersList.statusNav });
+  await chips.getByRole('link', { name: new RegExp(order.status[was as keyof typeof order.status]) }).click();
+  await expect(page).toHaveURL(new RegExp(`status=${was}`));
+  await expect(chips.locator('[aria-current="true"]')).toContainText(order.status[was as keyof typeof order.status]);
+  await expect(cardOf(displayNo)).toHaveCount(1);
+
+  // A page past the end is the last page (here the first), not an empty page.
+  await page.goto('/admin?page=99');
+  await expect(page).not.toHaveURL(/page=/);
+  await expect(page.getByRole('link', { name: displayNo })).toBeVisible();
+
+  // A save that makes the card leave a filtered list is still confirmed above the list, and takes focus (it was in the card).
+  const change = async (from: string, next: string) => {
+    await page.goto(`/admin?status=${from}&q=${encodeURIComponent(displayNo)}`);
+    const card = cardOf(displayNo);
+    await expect(card).toHaveCount(1);
+    await card.getByLabel(admin.detail.status, { exact: true }).selectOption(next);
+    await card.getByRole('button', { name: admin.orders.changeStatus }).click();
+    const note = page.getByRole('status').filter({ hasText: fill(ordersList.statusSavedGone, { no: displayNo }) });
+    await expect(note).toBeVisible();
+    await expect(cardOf(displayNo)).toHaveCount(0);
+    await expect(page.getByText(ordersList.noResult)).toBeVisible();
+    await expect(note).toBeFocused();
+  };
+  await change(was, to);
+  await change(to, was); // put the status back
 });

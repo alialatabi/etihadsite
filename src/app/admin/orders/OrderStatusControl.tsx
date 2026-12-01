@@ -7,6 +7,7 @@ import { admin, order } from '@/content/ar';
 import { whatsapp } from '@/content/ar/whatsapp';
 import { ORDER_STATUSES, type OrderStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useOrdersNotice } from './OrdersNotice';
 import { setOrderStatusAction, type SetOrderStatusResult } from './status-action';
 
 const FAILURE: Record<Exclude<SetOrderStatusResult['status'], 'saved'>, string> = {
@@ -21,8 +22,10 @@ const FAILURE: Record<Exclude<SetOrderStatusResult['status'], 'saved'>, string> 
  * back. `pick` is what the owner chose and has not saved yet; the select shows the server's value otherwise,
  * so after a save (the action revalidates the list) it follows the stored status. A pick is dropped when the
  * server status changes under it (another device, another card's save refreshing the list).
+ * `orderNo` is for the note above the list that confirms a save whose card then leaves a filtered list.
  */
-export function OrderStatusControl({ orderId, status }: { orderId: string; status: OrderStatus }) {
+export function OrderStatusControl({ orderId, orderNo, status }: { orderId: string; orderNo: string; status: OrderStatus }) {
+  const notice = useOrdersNotice();
   const [pick, setPick] = useState<OrderStatus | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [seen, setSeen] = useState(status);
@@ -44,6 +47,8 @@ export function OrderStatusControl({ orderId, status }: { orderId: string; statu
       try {
         const res = await setOrderStatusAction(orderId, value);
         if (res.status === 'saved') {
+          // Before the refreshed list can arrive: the page decides there whether this card is still on it.
+          notice.remember(orderId, { kind: 'status', no: orderNo });
           // State set after an await is urgent unless wrapped: Next resolves the action before it applies the
           // refreshed list, so without this the select would show the OLD status next to «saved» until the
           // whole list had rendered. In a transition they commit together with the new list.

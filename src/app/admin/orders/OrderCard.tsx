@@ -27,7 +27,7 @@ function Fact({ label, children, wide }: { label: string; children: React.ReactN
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', wide && 'col-span-2')}>
       <dt className="text-[14px] leading-[1.4] text-ink-muted">{label}</dt>
-      <dd className="text-[15px] font-medium leading-normal text-ink">{children}</dd>
+      <dd className="break-words text-[15px] font-medium leading-normal text-ink">{children}</dd>
     </div>
   );
 }
@@ -36,7 +36,9 @@ function Fact({ label, children, wide }: { label: string; children: React.ReactN
  * One order of the orders list. A plain server component with no hooks and no async work (the page
  * decides `pdfPurged`), so a list of 1000 stays cheap: the only client parts are small buttons and
  * the preview, which loads when the card nears the viewport and not at all for a purged order.
- * Every action of the order sits under the preview. No red button here: `btn.primary` is the one
+ * The facts and the small preview (120 CSS px, at the inline end) share ONE panel so the card stays short; every
+ * action of the order sits under it. `data-order-id` lets the notice above the list know which card held focus.
+ * No red button here: `btn.primary` is the one
  * red action of a view and /admin has none.
  */
 export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean }) {
@@ -45,7 +47,7 @@ export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean
   const phone = o.customer.phone;
 
   return (
-    <article className={cn(cardCls('white', 'sm'), 'flex h-full flex-col gap-4')}>
+    <article data-order-id={o.orderId} className={cn(cardCls('white', 'sm'), 'flex h-full flex-col gap-4')}>
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className={cn(typeCls.h3, 'min-w-0')}>
           <Link
@@ -70,30 +72,29 @@ export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean
         <p className="break-words text-[14px] leading-[1.4] text-ink-soft">{o.customer.governorate}</p>
       </div>
 
-      <dl className={cn(PANEL, 'grid grid-cols-2 gap-x-4 gap-y-3')}>
-        <Fact label={c.columns.spec} wide>
-          {shapeLabel(o.spec.shape, o.spec.corners)} ·{' '}
-          {o.designs ? (
-            <>
-              <Ltr>{o.designs.length}</Ltr> {count(o.designs.length, common.plural.design)}
-            </>
-          ) : (
-            <Ltr>{sizeLabel(o.spec.widthUm, o.spec.heightUm)}</Ltr>
-          )}
-        </Fact>
-        <Fact label={c.columns.sheets}>{pv.sheets === null ? c.missing : <Ltr>{pv.sheets}</Ltr>}</Fact>
-        <Fact label={c.columns.material}>{pv.material ? common.materials[pv.material] : c.missing}</Fact>
-        <Fact label={c.columns.total} wide>
-          <span className="font-bold">{pv.totalIqd === null ? c.missing : <Money amount={pv.totalIqd} />}</span>
-        </Fact>
-      </dl>
-
-      <div className={PANEL}>
+      <div className={cn(PANEL, 'p-3 sm:p-4', pdfPurged ? 'flex flex-col gap-3' : 'flex items-start gap-3')}>
+        <dl className={cn('min-w-0', pdfPurged ? 'grid grid-cols-2 gap-x-4 gap-y-3' : 'flex flex-1 flex-col gap-3')}>
+          <Fact label={c.columns.spec} wide>
+            {shapeLabel(o.spec.shape, o.spec.corners)} ·{' '}
+            {o.designs ? (
+              <>
+                <Ltr>{o.designs.length}</Ltr> {count(o.designs.length, common.plural.design)}
+              </>
+            ) : (
+              <Ltr>{sizeLabel(o.spec.widthUm, o.spec.heightUm)}</Ltr>
+            )}
+          </Fact>
+          <Fact label={c.columns.sheets}>{pv.sheets === null ? c.missing : <Ltr>{pv.sheets}</Ltr>}</Fact>
+          <Fact label={c.columns.material}>{pv.material ? common.materials[pv.material] : c.missing}</Fact>
+          <Fact label={c.columns.total} wide>
+            <span className="font-bold">{pv.totalIqd === null ? c.missing : <Money amount={pv.totalIqd} />}</span>
+          </Fact>
+        </dl>
         {pdfPurged ? (
           <InfoStrip className="bg-white ring-0">{c.pdfPurged}</InfoStrip>
         ) : (
           // The number link in the header is the accessible one; this is a bigger click target.
-          <Link href={orderHref} tabIndex={-1} aria-hidden="true" className="mx-auto block max-w-[280px]">
+          <Link href={orderHref} tabIndex={-1} aria-hidden="true" className="block w-[120px] max-w-[120px] shrink-0">
             <SheetPdfPreview orderId={o.orderId} displayNo={o.displayNo} variant="card" />
           </Link>
         )}
@@ -136,11 +137,11 @@ export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean
         {o.notified.telegram === 'sent' ? (
           <TelegramSentMark />
         ) : (
-          <TelegramCell orderId={o.orderId} reason={telegramLabel[o.notified.telegram]} pdfPurged={pdfPurged} />
+          <TelegramCell orderId={o.orderId} orderNo={o.displayNo} reason={telegramLabel[o.notified.telegram]} pdfPurged={pdfPurged} />
         )}
       </div>
 
-      <OrderStatusControl orderId={o.orderId} status={o.status} />
+      <OrderStatusControl orderId={o.orderId} orderNo={o.displayNo} status={o.status} />
     </article>
   );
 }

@@ -13,7 +13,10 @@ let orders: OrderRecord[] = [];
 let retentionDays = 3650;
 const picked = vi.hoisted(() => [] as unknown[]);
 vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
-vi.mock('@/lib/storage', () => ({ getStorage: () => ({ listOrders: async () => orders }) }));
+vi.mock('@/lib/storage', async () => {
+  const { fakeOrdersStorage } = await import('./fake-orders-storage');
+  return { getStorage: () => fakeOrdersStorage(() => orders) };
+});
 vi.mock('@/lib/settings', () => ({
   getSettings: async () => ({ retentionDays, whatsappMessages: [{ name: 'ترحيب', text: 'هلا {الاسم}' }] }),
 }));
@@ -54,6 +57,7 @@ vi.mock('@/components/ui/dialog', () => {
 });
 
 import { formatBaghdad } from '@/app/admin/_lib';
+import { ORDERS_PAGE_SIZE } from '@/config/defaults';
 import OrdersPage from '@/app/admin/page';
 import { btn } from '@/components/admin/kit';
 import { admin, common, order } from '@/content/ar';
@@ -90,7 +94,8 @@ const multi = (i: number): OrderRecord =>
     files: { designPath: 'uploads/one.bin', pdfPath: `orders/${ids(i)}.pdf`, designPaths: ['uploads/one.bin', 'uploads/two.bin', 'uploads/three.bin'] },
   });
 
-const html = async () => renderToStaticMarkup(await OrdersPage());
+const html = async (sp: Record<string, string> = {}) =>
+  renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve(sp) }));
 const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
 const cards = (out: string) => out.split('<li').slice(1);
 
@@ -122,11 +127,11 @@ describe('orders list as cards', () => {
     expect(out).toContain('min-w-0');
   });
 
-  it('keeps the empty state and the cap notice', async () => {
+  it('keeps the empty state; no cap notice (the list pages in storage now)', async () => {
     orders = [];
     expect(await html()).toContain(admin.orders.empty);
     orders = Array.from({ length: 1000 }, (_, i) => record(i));
-    expect(await html()).toContain(admin.orders.capped);
+    expect(await html()).not.toContain(admin.orders.capped);
   });
 
   it('exactly one reachable link is named with the order number, and it opens the order', async () => {
@@ -164,8 +169,9 @@ describe('orders list as cards', () => {
 
   it('the header holds the status pill (following the order) and the date', async () => {
     const stamp = '2026-11-20T10:00:00.000Z';
+    // same createdAt: storage breaks the tie by order id, newest id first, so the second record is listed first
     orders = [record(1, { createdAt: stamp }), record(2, { status: 'done', createdAt: stamp })];
-    const [a, b] = cards(await html());
+    const [b, a] = cards(await html());
     const head = (c: string | undefined) => (c ?? '').slice((c ?? '').indexOf('<header'), (c ?? '').indexOf('</header>'));
     expect(head(a)).toContain(order.status.new);
     expect(head(a)).toContain(formatBaghdad(stamp));
@@ -178,9 +184,10 @@ describe('orders list as cards', () => {
     orders = [record(1), record(2, { price: undefined, customer: { phone: '9647701234568', governorate: 'x', district: 'x', landmark: 'y' } })];
     picked.length = 0;
     await html();
+    // listed newest first: the same createdAt, so the higher order id comes first
     expect(picked).toEqual([
-      { phone: '9647701234567', name: 'علي', orderNo: NO(1), totalIqd: 25000 },
       { phone: '9647701234568', name: undefined, orderNo: NO(2), totalIqd: null },
+      { phone: '9647701234567', name: 'علي', orderNo: NO(1), totalIqd: 25000 },
     ]);
   });
 
@@ -250,7 +257,9 @@ describe('orders list as cards', () => {
 
   it('the status select keeps its 48px height on a phone: flex-1 only from sm up (in a column it would set the HEIGHT)', async () => {
     orders = [record(1)];
-    const cls = /<select[^>]*class="([^"]*)"/.exec(await html())?.[1] ?? '';
+    const out = await html();
+    // the first <select> of the page is a filter; the status select is the one inside the card
+    const cls = /<select[^>]*class="([^"]*)"/.exec(out.slice(out.indexOf('<article')))?.[1] ?? '';
     expect(cls.split(/\s+/)).toContain('sm:flex-1');
     expect(cls.split(/\s+/)).not.toContain('flex-1');
     expect(cls.split(/\s+/)).toContain('h-12');
@@ -270,13 +279,13 @@ describe('orders list as cards', () => {
     expect(await html()).not.toContain('wa.me');
   });
 
-  it('1000 cards: ONE dialog on the page and no per-card Select', async () => {
+  it('a full page of cards: ONE dialog on the page and no per-card Select', async () => {
     orders = Array.from({ length: 50 }, (_, i) => record(i));
     const out = await html();
     expect(count(out, /data-dialog=""/g)).toBe(1);
     expect(count(out, /data-slot="select/g)).toBe(0);
-    expect(count(out, /<select/g)).toBe(50);
-    expect(count(out, /data-preview=/g)).toBe(50);
+    expect(count(out, /<select/g)).toBe(ORDERS_PAGE_SIZE + 3); // one status select per card, plus the filter bar's material / governorate / Telegram selects
+    expect(count(out, /data-preview=/g)).toBe(ORDERS_PAGE_SIZE);
   });
 
   it('a purged order says so and fetches nothing: no preview, no PDF link, no Telegram send', async () => {
@@ -316,5 +325,56 @@ describe('orders list as cards', () => {
     const out = await html();
     expect(out).toContain(admin.orders.telegramSent);
     expect(out).not.toContain(admin.orders.telegramResend);
+  });
+});
+
+describe('card preview next to the facts (one panel, 120px)', () => {
+  const panel = (c: string) => c.slice(c.indexOf('<dl'), c.indexOf('</dl>') + 5);
+
+  it('the preview link sits right after the facts, in the same panel, 120 CSS px wide and not shrinking', async () => {
+    orders = [record(1)];
+    const [c = ''] = cards(await html());
+    const afterFacts = c.slice(c.indexOf('</dl>') + 5);
+    // nothing but the link opens between the facts and the preview: no closing div, so the same flex row
+    const between = afterFacts.slice(0, afterFacts.indexOf('data-preview='));
+    expect(between).not.toContain('</div>');
+    const link = /<a\b[^>]*aria-hidden="true"[^>]*>/.exec(between)?.[0] ?? '';
+    expect(link).toContain('w-[120px]');
+    expect(link).toContain('max-w-[120px]');
+    expect(link).toContain('shrink-0');
+    expect(link).not.toContain('280');
+    // the facts column may shrink and wraps its words
+    expect(c.slice(c.indexOf('<dl') - 200, c.indexOf('<dl') + 60)).toMatch(/items-start/);
+    expect(c.slice(c.indexOf('<dl'), c.indexOf('<dl') + 80)).toContain('min-w-0');
+  });
+
+  it('the facts come first (inline start) so the preview is at the inline end in RTL', async () => {
+    orders = [record(1)];
+    const [c = ''] = cards(await html());
+    expect(c.indexOf('<dl')).toBeLessThan(c.indexOf('data-preview='));
+    for (const label of [admin.orders.columns.spec, admin.orders.columns.sheets, admin.orders.columns.material, admin.orders.columns.total]) {
+      expect(c.indexOf(`>${label}</dt>`), label).toBeGreaterThan(-1);
+      expect(c.indexOf(`>${label}</dt>`), label).toBeLessThan(c.indexOf('data-preview='));
+    }
+  });
+
+  it('a purged order: the facts, then the note, no preview box', async () => {
+    retentionDays = 30;
+    try {
+      orders = [record(1, { createdAt: '2020-01-01T00:00:00.000Z' })];
+      const [c = ''] = cards(await html());
+      expect(c).not.toContain('data-preview=');
+      expect(c).not.toContain('aria-hidden="true" class="block w-[120px]');
+      expect(c.indexOf('</dl>')).toBeLessThan(c.indexOf(admin.orders.pdfPurged));
+      expect(panel(c)).not.toContain(admin.orders.pdfPurged);
+    } finally {
+      retentionDays = 3650;
+    }
+  });
+
+  it('facts wrap long words instead of widening the card', async () => {
+    orders = [record(1)];
+    const [c = ''] = cards(await html());
+    for (const dd of c.matchAll(/<dd class="([^"]*)"/g)) expect((dd[1] ?? '').split(/\s+/)).toContain('break-words');
   });
 });

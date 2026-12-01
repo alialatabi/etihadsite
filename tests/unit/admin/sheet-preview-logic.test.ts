@@ -18,8 +18,8 @@ describe('clampDpr / previewCanvasWidth', () => {
     expect(clampDpr(3)).toBe(2);
   });
   it('sizes card and large canvases', () => {
-    expect(previewCanvasWidth('card', 1)).toBe(280);
-    expect(previewCanvasWidth('card', 3)).toBe(560);
+    expect(previewCanvasWidth('card', 1)).toBe(120);
+    expect(previewCanvasWidth('card', 3)).toBe(240);
     expect(previewCanvasWidth('large', 2)).toBe(1600);
   });
 });

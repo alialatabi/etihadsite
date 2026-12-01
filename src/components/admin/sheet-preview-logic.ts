@@ -4,7 +4,7 @@
 export type PreviewVariant = 'card' | 'large';
 
 /** Canvas width in CSS px that each variant is rendered for (the element itself is w-full). */
-export const PREVIEW_CSS_WIDTH: Record<PreviewVariant, number> = { card: 280, large: 800 };
+export const PREVIEW_CSS_WIDTH: Record<PreviewVariant, number> = { card: 120, large: 800 };
 
 /** A4 portrait, used for the placeholder box so the layout does not jump. */
 export const SHEET_ASPECT = { width: 210, height: 297 } as const;
