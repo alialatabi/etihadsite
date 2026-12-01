@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { Check, LoaderCircle, Pencil, RefreshCw, TriangleAlert, Upload } from 'lucide-react';
 import { builder } from '@/content/ar';
-import { btnCls, ctaCls } from '@/components/collage';
+import { Card, btnCls, ctaCls, typeCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { count } from '@/lib/plural';
@@ -25,25 +25,28 @@ const CHECKER = 'bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[len
  * `protect`: a customer AI preview (low resolution, watermarked): no menu, no drag, blurred while the window is not in front.
  */
 function DesignImage({ src, custom, circle, protect = false }: { src: string; custom: boolean; circle: boolean; protect?: boolean }) {
+  // The product is the hero: alone on a white card with the raised shadow, on a quiet ground panel with space around it.
   return (
-    <ProtectedFrame
-      enabled={protect}
-      className={cn('mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-[2px] bg-white p-3 shadow-paper', custom ? CHECKER : 'bg-white')}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
-      <img
-        src={src}
-        alt={builder.ai.resultAlt}
-        draggable={protect ? false : undefined}
-        className={cn('max-h-full max-w-full object-contain', circle && 'aspect-square rounded-full object-cover')}
-      />
-    </ProtectedFrame>
+    <Card tone="muted" size="lg" className="flex justify-center p-4 md:p-10">
+      <ProtectedFrame
+        enabled={protect}
+        className={cn('squircle mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-2xl bg-white p-4 shadow-raised', custom && CHECKER)}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
+        <img
+          src={src}
+          alt={builder.ai.resultAlt}
+          draggable={protect ? false : undefined}
+          className={cn('max-h-full max-w-full object-contain', circle && 'aspect-square rounded-full object-cover')}
+        />
+      </ProtectedFrame>
+    </Card>
   );
 }
 
 /** Under a protected result: the picture here is a small watermarked preview, the print is full quality. */
 function PreviewNote() {
-  return <p className="text-sm text-ink-muted">{builder.ai.previewNote}</p>;
+  return <p className={typeCls.small}>{builder.ai.previewNote}</p>;
 }
 
 function PrintedText({ lines }: { lines: string[] }) {
@@ -63,7 +66,7 @@ function PrintedText({ lines }: { lines: string[] }) {
 
 function Remaining({ n }: { n: number | null }) {
   if (n === null) return null;
-  return <p className="text-sm text-ink-muted">{fillLtr(builder.ai.remaining, { n, attempts: <>{count(n, builder.ai.attempts)}</> })}</p>;
+  return <p className={typeCls.small}>{fillLtr(builder.ai.remaining, { n, attempts: <>{count(n, builder.ai.attempts)}</> })}</p>;
 }
 
 /**
@@ -102,7 +105,7 @@ export function AiResult({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
 
 function ErrorBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-4 text-sm text-brand-ink">
+    <div className="flex items-start gap-4 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
       <TriangleAlert className="size-5 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">{children}</p>
     </div>
@@ -139,11 +142,11 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
 
   if (ai.phase === 'generating') {
     return (
-      <div className="paper-card flex min-h-64 flex-col items-center justify-center gap-4 p-6 text-center">
-        <LoaderCircle className="size-6 animate-spin text-brand" aria-hidden />
+      <Card tone="muted" className="flex min-h-64 flex-col items-center justify-center gap-4 text-center">
+        <LoaderCircle className="size-6 animate-spin text-ink" aria-hidden />
         <p className="text-base font-medium text-ink">{builder.ai.generating}</p>
         <AiProgress kind="image" startedAt={ai.busySince ?? undefined} extendSteps={ai.extendSteps} />
-      </div>
+      </Card>
     );
   }
 
@@ -161,17 +164,17 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
         <PrintedText lines={ai.result.lines} />
         <TextWarningNote warning={textWarn} />
         {dpi === 'warn' && (
-          <p role="status" className="rounded-[2px] border border-ink/20 bg-news-light p-3 text-sm text-ink">
+          <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
             {builder.size.dpiWarn}
           </p>
         )}
         {dpi === 'block' && (
-          <p role="alert" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+          <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
             {builder.size.dpiBlock}
           </p>
         )}
         <Remaining n={ai.remainingToday} />
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <Button
             type="button"
             // The first page changed shape while the result waited: this image is not for it.
@@ -207,7 +210,7 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
     return (
       <div className="space-y-4">
         {errorBox}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           {canRetry && (
             <Button type="button" variant="outline" className={btnCls('outline')} onClick={() => void ai.retry()}>
               <RefreshCw className="size-4" aria-hidden />
@@ -232,7 +235,7 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
       {b.design && b.aiProtected && <PreviewNote />}
       {b.design && acceptedLines && <PrintedText lines={acceptedLines} />}
       {b.design && <TextWarningNote warning={textWarning(acceptedLines ?? [], b.shape, b.spec, b.maxWidthUm)} />}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         {editIdea}
         {!b.design && readyDesign}
       </div>
