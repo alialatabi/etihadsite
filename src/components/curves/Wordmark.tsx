@@ -25,7 +25,7 @@ export function Wordmark({
       alt={alt}
       width={width}
       height={Math.round((width * 279) / 1002)}
-      priority={priority}
+      preload={priority}
       className={cn('h-auto shrink-0', className)}
     />
   );

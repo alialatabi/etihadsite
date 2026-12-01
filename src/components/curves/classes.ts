@@ -38,14 +38,14 @@ export const typeCls = {
 /* -------------------------------------------------------------------------- */
 
 const CTA_SIZE = {
-  sm: 'h-11 px-5 text-base',
-  md: 'h-12 px-7 text-[17px]',
-  lg: 'h-14 w-full px-8 text-lg',
+  sm: 'h-11 px-5 text-base leading-none',
+  md: 'h-12 px-7 text-[17px] leading-none',
+  lg: 'h-14 w-full px-8 text-lg leading-none',
 } as const;
 
 const CTA_TONE = {
-  brand: `bg-brand text-white hover:bg-brand-hover ${FOCUS_INK}`,
-  light: `bg-white text-ink hover:bg-ground ${FOCUS_LIGHT}`,
+  brand: `bg-brand text-white hover:bg-brand-hover hover:text-white ${FOCUS_INK}`,
+  light: `bg-white text-ink hover:bg-ground hover:text-ink ${FOCUS_LIGHT}`,
 } as const;
 
 /**
@@ -55,7 +55,7 @@ const CTA_TONE = {
  */
 export function ctaCls(size: keyof typeof CTA_SIZE = 'md', tone: keyof typeof CTA_TONE = 'brand'): string {
   return cn(
-    `inline-flex items-center justify-center gap-2 whitespace-nowrap ${PILL} border-0 font-semibold leading-none`,
+    `inline-flex items-center justify-center gap-2 whitespace-nowrap ${PILL} border-0 font-semibold`,
     'transition-[background-color,scale] duration-150 active:scale-[.98] motion-reduce:transition-none motion-reduce:active:scale-100',
     'focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-60',
     CTA_SIZE[size],
@@ -69,11 +69,11 @@ const BTN_LAYOUT = `inline-flex h-11 items-center justify-center gap-2 whitespac
 export const BTN_BASE = `${BTN_LAYOUT} ${FOCUS_INK}`;
 
 const BTN_VARIANT = {
-  ink: `${BTN_BASE} bg-ink text-white hover:bg-ink-hover`,
-  outline: `${BTN_BASE} border border-ink/15 bg-white text-ink hover:bg-ground`,
-  ghost: `${BTN_BASE} bg-transparent text-ink hover:bg-ground`,
-  danger: `${BTN_BASE} border border-brand-ink/30 bg-white text-brand-ink hover:bg-brand-tint`,
-  onDark: `${BTN_LAYOUT} ${FOCUS_LIGHT} bg-white/12 text-white hover:bg-white/20`,
+  ink: `${BTN_BASE} bg-ink text-white hover:bg-ink-hover hover:text-white`,
+  outline: `${BTN_BASE} border border-ink/15 bg-white text-ink hover:bg-ground hover:text-ink`,
+  ghost: `${BTN_BASE} bg-transparent text-ink hover:bg-ground hover:text-ink`,
+  danger: `${BTN_BASE} border border-brand-ink/30 bg-white text-brand-ink hover:bg-brand-tint hover:text-brand-ink`,
+  onDark: `${BTN_LAYOUT} ${FOCUS_LIGHT} bg-white/12 text-white hover:bg-white/20 hover:text-white`,
 } as const;
 
 /**
@@ -95,11 +95,11 @@ export function btnCls(variant: keyof typeof BTN_VARIANT = 'ink'): string {
  */
 export const fieldCls = {
   input:
-    'h-12 rounded-md border-input bg-white px-4 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+    'h-12 rounded-md border-input bg-white px-4 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px]',
   select:
-    'w-full rounded-md border-input bg-white px-4 text-[16px] text-ink data-[size=default]:h-12 focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+    'w-full rounded-md border-input bg-white px-4 text-[16px] text-ink data-[size=default]:h-12 focus-visible:border-ink focus-visible:ring-[3px]',
   textarea:
-    'rounded-md border-input bg-white px-4 py-3 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+    'rounded-md border-input bg-white px-4 py-3 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px]',
   label: 'text-[15px] font-semibold leading-normal text-ink',
   hint: 'text-[14px] leading-[1.4] text-ink-muted',
   error: 'text-[14px] leading-[1.4] text-brand-ink',
@@ -112,8 +112,9 @@ export const fieldCls = {
 const CARD_TONE = {
   white: 'bg-white text-ink shadow-card',
   muted: 'bg-ground text-ink',
-  // A dark card sits on a light ground by default, so it is lifted. On a dark ground pass `shadow-none` through cn.
-  dark: 'surface-dark shadow-raised',
+  // No shadow, as it should be on a dark ground. On a light ground add `shadow-raised` through className (cn does not treat
+  // `shadow-none` and `shadow-raised` as conflicting, so a shadow baked in here could not be removed again).
+  dark: 'surface-dark',
 } as const;
 
 const CARD_SIZE = {

@@ -21,7 +21,7 @@ export function BrandMark({
       alt={alt}
       width={size}
       height={size}
-      priority={priority}
+      preload={priority}
       className={cn('shrink-0 rounded-[50%]', className)}
     />
   );

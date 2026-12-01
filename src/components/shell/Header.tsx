@@ -16,17 +16,17 @@ export function Header({ settings }: { settings: ShopSettings }) {
         <Link
           href="/"
           aria-label={pages.shell.homeAria}
-          className="flex min-h-11 shrink-0 items-center gap-2 rounded-md focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:gap-3"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:gap-3"
         >
           <BrandMark size={36} priority className="size-8 sm:size-9" />
-          <span className="text-base font-bold leading-none text-ink sm:text-xl">{settings.shopName}</span>
+          <span className="hidden text-[15px] font-bold leading-none text-ink min-[375px]:inline sm:text-xl">{settings.shopName}</span>
         </Link>
 
         <nav aria-label={pages.shell.menuLabel} className="flex items-center gap-1 sm:gap-3">
           <NavLink href="/how-it-works" className="whitespace-nowrap">
             {common.nav.howItWorks}
           </NavLink>
-          <Link href="/#builder" className={cn(ctaCls('sm'), 'px-4 sm:px-5')}>
+          <Link href="/#builder" className={cn(ctaCls('sm'), 'px-3 text-[15px] leading-none sm:px-5 sm:text-base')}>
             {common.nav.start}
           </Link>
         </nav>

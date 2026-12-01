@@ -207,9 +207,6 @@
     background-color: var(--dark-ground);
     color: var(--dark-text);
   }
-  .surface-dark :focus-visible {
-    outline-color: var(--dark-text);
-  }
 
   /* A small translucent capsule for information on a dark surface or over a picture. LEAF elements only:
      backdrop-filter makes an element the containing block of position:fixed descendants. */
@@ -226,7 +223,7 @@
     background: rgb(255 255 255 / 0.82);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     backdrop-filter: blur(20px) saturate(180%);
-    border-block-end: 1px solid var(--line);
+    box-shadow: 0 1px 0 var(--line);
   }
 
   /* The cut line from the receipt board: a divider inside a card, never decoration. */
@@ -239,7 +236,7 @@
 
   /* Fade in and rise 8px; stagger with `animationDelay` in 60ms steps. */
   .anim-rise {
-    animation: curves-rise 0.4s ease-out both;
+    animation: curves-rise 0.4s ease-out backwards;
   }
 
   /*
@@ -348,6 +345,10 @@
 }
 .surface-dark [data-slot]:focus-visible {
   --tw-ring-color: var(--dark-text);
+}
+/* Unlayered so it beats the kit's `focus-visible:outline-ink` utility: a navy outline on navy would be invisible. */
+.surface-dark :focus-visible {
+  outline-color: var(--dark-text);
 }
 
 /* LEGACY — removed by the cleanup step. A CTA built on the shadcn Button: an explicit navy outline and no ring. */

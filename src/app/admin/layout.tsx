@@ -65,7 +65,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </div>
             <AdminNav
               designAlerts={alertCount}
-              className="order-3 -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 md:order-2 md:mx-0 md:w-auto md:min-w-0 md:flex-1 md:overflow-visible md:px-0"
+              className="order-3 -mx-4 -my-1.5 w-[calc(100%+2rem)] overflow-x-auto px-4 py-1.5 scroll-px-4 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 sm:scroll-px-6 md:order-2 md:mx-0 md:w-auto md:min-w-0 md:flex-1 md:px-1.5"
             />
           </div>
         </div>

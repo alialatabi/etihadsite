@@ -116,7 +116,7 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
       role="dialog"
       aria-modal="false"
       aria-label={t.region}
-      className={cn(cardCls('white', 'sm'), 'fixed bottom-3 start-3 end-3 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-2xl p-4 shadow-float motion-reduce:animate-none')}
+      className={cn(cardCls('white', 'sm'), 'fixed bottom-3 start-3 end-3 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-4 rounded-2xl p-4 shadow-float md:p-4 motion-reduce:animate-none')}
     >
       <button
         type="button"
@@ -140,7 +140,7 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
           <button
             type="button"
             onClick={install}
-            className={cn(ctaCls('md'), 'flex-1')}
+            className={cn(ctaCls('sm'), 'flex-1')}
           >
             <SquarePlus className="size-5" aria-hidden />
             {t.install}
@@ -148,7 +148,7 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
           <button
             type="button"
             onClick={dismiss}
-            className={cn(btnCls('outline'), 'h-12')}
+            className={btnCls('outline')}
           >
             {t.later}
           </button>

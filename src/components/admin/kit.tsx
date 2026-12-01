@@ -50,7 +50,7 @@ export function AdminPageHeader({
     <header className={cx('mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3', className)}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className={cn(typeCls.h1, 'text-[28px] md:text-[34px]')}>{title}</h1>
+          <h1 className={cn(typeCls.h1, 'text-[28px] leading-[1.15] md:text-[34px]')}>{title}</h1>
           {children}
         </div>
         {description ? <p className="mt-2 text-[16px] leading-[1.7] text-ink-muted">{description}</p> : null}
@@ -128,7 +128,7 @@ export function StatTile({
 }) {
   const ink = tone === 'ink';
   return (
-    <div className={cn(cardCls(ink ? 'dark' : 'white', 'sm'), 'rounded-2xl', className)}>
+    <div className={cn(cardCls(ink ? 'dark' : 'white', 'sm'), ink && 'shadow-raised', 'rounded-2xl', className)}>
       <p className={cx('text-[14px] font-semibold leading-[1.4]', ink ? 'text-dark-muted' : 'text-ink-muted')}>{label}</p>
       <p className={cn(typeCls.stat, 'mt-2 tabular-nums')}>{value}</p>
       {hint ? <p className={cx('mt-2 text-[14px] leading-[1.4]', ink ? 'text-dark-muted' : 'text-ink-muted')}>{hint}</p> : null}
@@ -293,7 +293,10 @@ export function segment(selected: boolean): string {
  */
 export const field = fieldCls;
 
-/** Panel-style info strip (muted card) for notices such as "list capped". */
+/**
+ * Info box for notices such as "list capped". White with a hairline, because it normally sits straight on the page ground
+ * (§5: an info box on a ground background uses `bg-white`). Inside a white Panel pass `className="bg-ground ring-0"`.
+ */
 export function InfoStrip({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn(cardCls('muted', 'sm'), 'rounded-xl px-4 py-3 text-[15px] leading-normal text-ink-soft md:px-4 md:py-3', className)}>{children}</div>;
+  return <div className={cn('squircle rounded-xl bg-white px-4 py-3 text-[15px] leading-normal text-ink-soft ring-1 ring-line', className)}>{children}</div>;
 }

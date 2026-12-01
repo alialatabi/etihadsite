@@ -52,7 +52,7 @@ export function AdminNav({ designAlerts = 0, className }: { designAlerts?: numbe
   ];
   return (
     <nav ref={navRef} aria-label={admin.title} className={className}>
-      <ul className="flex items-center gap-1">
+      <ul className="flex w-max items-center gap-1">
         {items.map((item) => {
           const active = item.match(pathname);
           return (

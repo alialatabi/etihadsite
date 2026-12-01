@@ -236,7 +236,7 @@ export default async function OrderDetailPage({
 
           <Panel title={d.preview}>
             {pdfPurged ? (
-              <InfoStrip>{admin.orders.pdfPurged}</InfoStrip>
+              <InfoStrip className="bg-ground ring-0">{admin.orders.pdfPurged}</InfoStrip>
             ) : (
               <SheetPdfPreview orderId={o.orderId} displayNo={o.displayNo} variant="large" />
             )}
@@ -244,7 +244,7 @@ export default async function OrderDetailPage({
 
           <Panel title={d.files} bodyClassName="flex flex-col gap-2">
             {pdfPurged ? (
-              <InfoStrip>{admin.orders.pdfPurged}</InfoStrip>
+              <InfoStrip className="bg-ground ring-0">{admin.orders.pdfPurged}</InfoStrip>
             ) : (
               <a href={`/api/admin/files/${o.orderId}/pdf`} className={cn(btn.ink, 'w-full')}>
                 <Download aria-hidden className="size-5" />
