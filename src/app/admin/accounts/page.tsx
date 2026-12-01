@@ -13,6 +13,8 @@ import { getSettings } from '@/lib/settings';
 import { getStorage } from '@/lib/storage';
 import { Kpi } from '../stats/parts';
 import { Amount, CostPanel, DayTable, Delta, HistoryTable, MaterialTable, MiniStat, OrdersTable } from './parts';
+import { cn } from '@/lib/utils';
+import { noteCls } from '@/components/curves';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,13 +80,13 @@ export default async function AccountsPage({
       </div>
 
       {first(sp.saved) === '1' ? (
-        <p role="status" className="rounded-xl bg-success/10 px-4 py-3 text-[15px] font-semibold text-success">
+        <p role="status" className={cn(noteCls('success'), 'px-4 py-3 text-[15px] font-semibold')}>
           {A.costForm.saved}
         </p>
       ) : null}
 
       {errorMessage ? (
-        <p role="alert" className="rounded-xl bg-brand-tint px-4 py-3 text-[15px] font-semibold text-brand-ink">
+        <p role="alert" className={cn(noteCls('error'), 'px-4 py-3 text-[15px] font-semibold')}>
           {errorMessage}
         </p>
       ) : null}

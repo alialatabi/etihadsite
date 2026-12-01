@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ImagePlus, LoaderCircle, Pencil, RefreshCw, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { builder, team } from '@/content/ar';
-import { Card, SectionTitle, btnCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, SectionTitle, btnCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -34,7 +34,7 @@ import {
 
 function ErrorBox({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+    <div className={cn(noteCls('error'), 'flex items-start gap-3')}>
       <TriangleAlert className="size-5 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">{children}</p>
     </div>
@@ -197,7 +197,7 @@ function TeamSession({
             />
             <div id={TEAM_SIZE_IDS.msg} aria-live="polite">
               {sz.error && (
-                <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+                <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                   <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span>{sz.error}</span>
                 </p>
@@ -290,7 +290,7 @@ function TeamSession({
             </div>
 
             {ai.refRejected && (
-              <p role="status" className="rounded-xl bg-ground p-4 text-sm text-ink-soft">
+              <p role="status" className={noteCls('info')}>
                 {builder.ai.refRejected}
               </p>
             )}
@@ -301,7 +301,7 @@ function TeamSession({
       {!ai.off && (
         <div className="space-y-4">
           {ai.phase === 'idle' && ai.error && (
-            <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+            <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 {teamErrorText(ai.error)}

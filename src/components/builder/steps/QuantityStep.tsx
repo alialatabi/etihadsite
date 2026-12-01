@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Check, MessageCircle, Minus, Plus } from 'lucide-react';
 import { builder, common } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
-import { Card, Chip, PriceTag, btnCls, cardCls, chipCls, choiceCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, Chip, PriceTag, btnCls, cardCls, chipCls, choiceCls, fieldCls, typeCls, iconBtnCls, whatsappCls } from '@/components/curves';
 import { Money } from '@/components/Money';
 import { fillLtr } from '@/components/fill-ltr';
 import { Input } from '@/components/ui/input';
@@ -83,7 +83,7 @@ function StickersInput({ b }: { b: BuilderApi }) {
     ? fillLtr(builder.quantity.errors[b.quantityError], { min: <CountLabel n={minS} />, max: <CountLabel n={maxS} /> })
     : null;
 
-  const stepBtn = cn(btnCls('outline'), 'size-11 shrink-0 rounded-[50%] p-0');
+  const stepBtn = cn(iconBtnCls(), 'shrink-0');
 
   return (
     <div className="space-y-4">
@@ -356,7 +356,7 @@ export function QuantityStep({ b }: { b: BuilderApi }) {
             href={wa}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-[#25D366] px-6 text-base font-semibold text-[#052e16] focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className={whatsappCls}
           >
             <MessageCircle className="size-5" aria-hidden />
             {builder.success.whatsapp}

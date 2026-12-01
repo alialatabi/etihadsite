@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { builder } from '@/content/ar';
-import { Card, btnCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, btnCls, ctaCls, fieldCls, typeCls, iconBtnCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,7 +58,7 @@ export function TextReview({ ai }: { ai: AiDesignApi }) {
             <Button
               type="button"
               variant="outline"
-              className={cn(btnCls('outline'), 'size-11 shrink-0 rounded-[50%] p-0')}
+              className={cn(iconBtnCls(), 'shrink-0')}
               aria-label={builder.ai.removeLine}
               onClick={() => {
                 focusAfterDelete.current = i;

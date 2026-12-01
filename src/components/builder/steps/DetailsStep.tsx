@@ -9,7 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Ltr } from '@/components/Ltr';
-import { btnCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { btnCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { degradedUrl } from '../degraded';
 import { SummaryCard } from '../SummaryCard';
@@ -166,7 +166,7 @@ export function DetailsStep({
         )}
 
         {submit.phase === 'failed' && submit.message && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             {submit.message}
           </p>

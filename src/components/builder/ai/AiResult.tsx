@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { Check, LoaderCircle, Pencil, RefreshCw, TriangleAlert, Upload } from 'lucide-react';
 import { builder } from '@/content/ar';
-import { Card, btnCls, ctaCls, typeCls } from '@/components/curves';
+import { Card, btnCls, ctaCls, typeCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { count } from '@/lib/plural';
@@ -105,7 +105,7 @@ export function AiResult({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
 
 function ErrorBox({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-4 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+    <div className={cn(noteCls('error'), 'flex items-start gap-4')}>
       <TriangleAlert className="size-5 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">{children}</p>
     </div>
@@ -164,12 +164,12 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
         <PrintedText lines={ai.result.lines} />
         <TextWarningNote warning={textWarn} />
         {dpi === 'warn' && (
-          <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+          <p role="status" className={noteCls('warning')}>
             {builder.size.dpiWarn}
           </p>
         )}
         {dpi === 'block' && (
-          <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="alert" className={noteCls('error')}>
             {builder.size.dpiBlock}
           </p>
         )}

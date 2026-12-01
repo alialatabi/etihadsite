@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Share, SquarePlus, X } from 'lucide-react';
-import { btnCls, cardCls, ctaCls } from '@/components/curves';
+import { btnCls, cardCls, ctaCls, iconBtnCls } from '@/components/curves';
 import { pages } from '@/content/ar';
 import { sendTrack } from '@/lib/analytics/client';
 import { isStaffPath } from '@/lib/analytics/paths';
@@ -122,7 +122,7 @@ export function InstallPrompt({ shopName }: { shopName: string }) {
         type="button"
         onClick={dismiss}
         aria-label={t.close}
-        className={cn(btnCls('ghost'), 'absolute end-1 top-1 size-11 rounded-[50%] p-0 text-ink-muted')}
+        className={cn(iconBtnCls('ghost'), 'absolute end-1 top-1 text-ink-muted')}
       >
         <X className="size-5" aria-hidden />
       </button>

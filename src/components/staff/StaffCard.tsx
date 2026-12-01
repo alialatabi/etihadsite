@@ -5,7 +5,7 @@ import { FileDown, FileText, LoaderCircle, Trash2, TriangleAlert } from 'lucide-
 import { builder, fill, staff } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { Card, btnCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, btnCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -104,7 +104,7 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
 
           <div id={msgId} aria-live="polite" className="space-y-2">
             {view.problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{problemText(view.problem, view.maxWidthUm)}</span>
               </p>
@@ -113,7 +113,7 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
               <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>
             )}
             {view.lowDpi && !view.problem && (
-              <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+              <p role="status" className={noteCls('warning')}>
                 {staff.lowDpi}
               </p>
             )}

@@ -4,6 +4,8 @@ import { fillLtr } from '@/components/fill-ltr';
 import { Ltr } from '@/components/Ltr';
 import { safeFormatCm } from '../safe';
 import type { TextWarning } from './ai-logic';
+import { cn } from '@/lib/utils';
+import { noteCls } from '@/components/curves';
 
 /**
  * «الكتابة كثيرة على هذا القياس»: a warning and a recommendation, never a block. Shown on the design page, on the
@@ -12,7 +14,7 @@ import type { TextWarning } from './ai-logic';
 export function TextWarningNote({ warning }: { warning: TextWarning }) {
   if (!warning) return null;
   return (
-    <p role="status" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-ink">
+    <p role="status" className={cn(noteCls('warning'), 'flex items-start gap-2')}>
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         {warning.kind === 'enlarge'

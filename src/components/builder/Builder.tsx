@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MessageCircle } from 'lucide-react';
 import { builder, common } from '@/content/ar';
 import { Button } from '@/components/ui/button';
-import { btnCls, Card, ctaCls, SectionTitle } from '@/components/curves';
+import { btnCls, Card, ctaCls, SectionTitle, whatsappCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { whatsappHref } from '@/components/shell/whatsapp';
 import { stretchedUpload } from '@/lib/design/stretch.client';
@@ -218,7 +218,8 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            'fixed bottom-4 start-4 z-40 inline-flex h-12 items-center gap-2 rounded-pill bg-[#25D366] px-5 text-sm font-semibold text-[#052e16] shadow-float transition-opacity focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+            whatsappCls,
+            'fixed bottom-4 start-4 z-40 h-12 px-5 text-sm shadow-float transition-opacity',
             floatHidden && 'pointer-events-none opacity-0',
           )}
           tabIndex={floatHidden ? -1 : undefined}

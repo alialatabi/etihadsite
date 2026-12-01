@@ -5,7 +5,7 @@ import { FileDown, FileText, LoaderCircle, RotateCw, Trash2, TriangleAlert } fro
 import { builder, fill, staff } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { Card, btnCls, fieldCls } from '@/components/curves';
+import { Card, btnCls, fieldCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -254,21 +254,21 @@ export const ReceiptCard = memo(function ReceiptCard({ card, view, onFormat, onT
 
           <div id={msgId} aria-live="polite" className="space-y-2">
             {view.problem?.kind === 'decode' && (
-              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{fillLtr(builder.upload.errors[view.problem.error], { mb: uploadLimitMb(MAX_RECEIPT_FILE_BYTES) })}</span>
               </p>
             )}
             {view.problem?.kind === 'spacing' && view.problem.reason === 'noRoom' && (
-              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{r.spacing.noRoom}</span>
               </p>
             )}
-            {view.multiPage && <p className="rounded-xl bg-ground p-4 text-sm text-ink-soft">{r.multiPage}</p>}
+            {view.multiPage && <p className={noteCls('info')}>{r.multiPage}</p>}
             {view.dpi !== null && view.problem?.kind !== 'decode' && <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>}
             {view.lowDpi && view.problem?.kind !== 'decode' && (
-              <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+              <p role="status" className={noteCls('warning')}>
                 {staff.lowDpi}
               </p>
             )}

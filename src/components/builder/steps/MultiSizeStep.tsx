@@ -5,12 +5,13 @@ import { TriangleAlert } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { Card, typeCls } from '@/components/curves';
+import { Card, typeCls, noteCls } from '@/components/curves';
 import { safeFormatCm, safeParseCm } from '../safe';
 import type { DesignRow } from '../multi-logic';
 import { ProtectedFrame } from '../protect';
 import type { BuilderApi } from '../useBuilder';
 import { SizeInputs, sizeIdsFor } from './SizeFields';
+import { cn } from '@/lib/utils';
 
 /** What is wrong with one design's size (unreadable number, or this design does not fit), or null. */
 function rowError(b: BuilderApi, r: DesignRow): ReactNode {
@@ -50,7 +51,7 @@ export function MultiSizeStep({ b }: { b: BuilderApi }) {
 
       <div id="size-multi-msg" aria-live="polite">
         {combined && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{combined}</span>
           </p>
@@ -111,7 +112,7 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
           {max && <p className="text-sm text-ink-muted">{fillLtr(builder.size.maxHint, { max })}</p>}
           <div id={ids.msg} aria-live="polite">
             {error && (
-              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{error}</span>
               </p>
@@ -121,12 +122,12 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
             <div className="space-y-2">
               <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: r.dpi })}</p>
               {r.dpiState === 'warn' && (
-                <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+                <p role="status" className={noteCls('warning')}>
                   {builder.size.dpiWarn}
                 </p>
               )}
               {r.dpiState === 'block' && (
-                <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+                <p role="alert" className={noteCls('error')}>
                   {builder.size.dpiBlock}
                 </p>
               )}

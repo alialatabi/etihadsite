@@ -48,7 +48,6 @@
   --color-dark-text: var(--dark-text);
   --color-dark-muted: var(--dark-muted);
   --color-brand-light: var(--brand-light);
-  --color-paper: var(--dark-text);
 
   /* shadcn semantic colours. */
   --color-ring: var(--ring);
@@ -81,17 +80,6 @@
   --shadow-card: 0 1px 2px rgb(18 31 52 / 0.05), 0 12px 32px -8px rgb(18 31 52 / 0.1);
   --shadow-raised: 0 2px 4px rgb(18 31 52 / 0.06), 0 24px 48px -20px rgb(18 31 52 / 0.3);
   --shadow-float: 0 1px 2px rgb(18 31 52 / 0.06), 0 8px 24px -6px rgb(18 31 52 / 0.16);
-
-  /* LEGACY — removed by the cleanup step. */
-  --color-news: var(--news);
-  --color-news-light: var(--news-light);
-  --color-news-dark: var(--news-dark);
-  --color-tape: var(--tape);
-  --shadow-paper: 0 1px 2px rgb(18 31 52 / 0.05), 0 12px 32px -8px rgb(18 31 52 / 0.1);
-  --font-lalezar: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
-  --font-rakkas: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
-  --font-kufi: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
-  --font-marker: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
 }
 
 :root {
@@ -144,28 +132,12 @@
   --border: var(--line);
   --ring: var(--ink);
   --radius: 0.75rem;
-
-  /* LEGACY — removed by the cleanup step. */
-  --news: var(--ground);
-  --news-light: var(--ground);
-  --news-dark: var(--surface-hover);
-  --tape: transparent;
 }
 
 @media (min-width: 640px) {
   :root {
     --header-h: 4rem;
   }
-}
-
-/* LEGACY — removed by the cleanup step. */
-@utility bg-brand-gradient {
-  background-image: none;
-}
-
-@utility bg-brand-gradient-cta {
-  background-color: var(--brand);
-  background-image: none;
 }
 
 @layer base {
@@ -238,93 +210,6 @@
   .anim-rise {
     animation: curves-rise 0.4s ease-out backwards;
   }
-
-  /*
-   * LEGACY — removed by the cleanup step. Neutral aliases of the old «قص ولزق» classes, so pages that
-   * are not migrated yet look calm: no clip-path, no filter, no tilt, no patterns.
-   */
-  .scrap {
-    --scrap-bg: #fff;
-    --scrap-fg: var(--ink);
-    --scrap-radius: 12px;
-    position: relative;
-    isolation: isolate;
-    color: var(--scrap-fg);
-  }
-  .scrap::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-color: var(--scrap-bg);
-    border-radius: var(--scrap-radius);
-  }
-  .scrap-flat,
-  .scrap-torn4,
-  .scrap-tornb,
-  .scrap-square {
-    filter: none;
-  }
-  .scrap-white { --scrap-bg: #fff; --scrap-fg: var(--ink); }
-  .scrap-navy { --scrap-bg: var(--ink); --scrap-fg: var(--dark-text); }
-  .scrap-red { --scrap-bg: var(--brand); --scrap-fg: #fff; }
-  .scrap-news { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
-  .scrap-grid { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
-  .scrap-tape { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
-  .scrap-discount { --scrap-bg: var(--discount); --scrap-fg: var(--discount-foreground); }
-  .scrap:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .scrap-navy:focus-visible { outline-color: var(--dark-text); }
-
-  .cta {
-    --scrap-bg: var(--brand);
-    --scrap-fg: #fff;
-    --scrap-radius: 999px;
-    font-weight: 600;
-    line-height: 1.2;
-    transition: translate 0.15s ease-out;
-  }
-  .cta:hover { --scrap-bg: var(--brand-hover); }
-
-  .paper-card {
-    background-color: #fff;
-    border-radius: 28px;
-    box-shadow: var(--shadow-card);
-  }
-
-  .news-lines,
-  .grid-paper,
-  .torn,
-  .torn4,
-  .tornb,
-  .paper-drop,
-  .sticker-edge,
-  .sticker-edge-sm {
-    background-image: none;
-    clip-path: none;
-    filter: none;
-  }
-  .halftone,
-  .tape-strip,
-  .tape-clear,
-  .cut-circle {
-    display: none;
-  }
-  .marker-note {
-    font-weight: 600;
-    color: var(--brand);
-  }
-  .cut-line {
-    height: 0;
-    background: none;
-    border: 0;
-    border-block-start: 2px dashed rgb(18 31 52 / 0.25);
-  }
-  .anim-slap,
-  .anim-draw,
-  .anim-flutter {
-    animation: none;
-  }
 }
 
 @keyframes curves-rise {
@@ -333,7 +218,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .anim-rise { animation: none; }
-  .cta { transition: none; }
 }
 
 /*
@@ -349,13 +233,6 @@
 /* Unlayered so it beats the kit's `focus-visible:outline-ink` utility: a navy outline on navy would be invisible. */
 .surface-dark :focus-visible {
   outline-color: var(--dark-text);
-}
-
-/* LEGACY — removed by the cleanup step. A CTA built on the shadcn Button: an explicit navy outline and no ring. */
-.cta:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-  --tw-ring-shadow: 0 0 #0000;
 }
 
 /*

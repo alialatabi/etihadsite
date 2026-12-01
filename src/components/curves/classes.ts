@@ -154,3 +154,31 @@ export function choiceCls(selected: boolean): string {
     selected ? 'ring-2 ring-ink' : 'ring-1 ring-line',
   );
 }
+
+const NOTE_TONE = {
+  info: 'rounded-xl bg-ground p-4 text-sm text-ink-soft',
+  // A warning that never blocks (e.g. too much text for the size): calm, navy text. Red is for errors only.
+  warning: 'rounded-xl bg-ground p-4 text-sm text-ink',
+  error: 'rounded-xl bg-brand-tint p-4 text-sm text-brand-ink',
+  success: 'rounded-xl bg-success/10 p-4 text-sm text-success',
+} as const;
+
+/**
+ * A status box (docs/DESIGN_SYSTEM.md §5): `rounded-xl p-4 text-sm`, no border. `error` red tint with red-ink text,
+ * `success` green tint, `info` and `warning` the ground colour (on a ground background pass `bg-white` through `cn`).
+ * Keep `role="alert"` on errors and `role="status"` on the rest; add layout (`flex items-start gap-2`) through `cn`.
+ */
+export function noteCls(tone: keyof typeof NOTE_TONE = 'info'): string {
+  return NOTE_TONE[tone];
+}
+
+/**
+ * A 44px circular icon button: `btnCls(variant)` squeezed into a `size-11` circle. For `<button>` and the shadcn
+ * `<Button size="icon">`; add `shrink-0` / positioning through `cn`.
+ */
+export function iconBtnCls(variant: keyof typeof BTN_VARIANT = 'outline'): string {
+  return cn(btnCls(variant), 'size-11 rounded-[50%] p-0');
+}
+
+/** The green WhatsApp pill used on the public site (keeps WhatsApp's own colours; navy text 9:1 on it). Size is `min-h-12 px-6`. */
+export const whatsappCls = `inline-flex min-h-12 items-center justify-center gap-2 rounded-pill bg-[#25D366] px-6 text-base font-semibold text-[#052e16] ${FOCUS_INK}`;

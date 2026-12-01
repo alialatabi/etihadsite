@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { Eye, ImagePlus, LoaderCircle, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
-import { btnCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { btnCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -51,7 +51,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
         ai.error === 'site_limit' ? (
           <AiLimitNotice whatsapp={b.settings.whatsapp} idea={b.idea} />
         ) : (
-          <p role="status" className="rounded-xl bg-ground p-4 text-sm text-ink-soft">
+          <p role="status" className={noteCls('info')}>
             {builder.ai.unavailable}
           </p>
         )
@@ -135,7 +135,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
           </div>
 
           {ai.refRejected && (
-            <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+            <p role="status" className={noteCls('warning')}>
               {builder.ai.refRejected}
             </p>
           )}
@@ -144,7 +144,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
             (isAiLimitError(ai.error!) ? (
               <AiLimitNotice whatsapp={b.settings.whatsapp} idea={b.idea} />
             ) : (
-              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+              <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{aiErrorMessage(ai.error!)}</span>
               </p>

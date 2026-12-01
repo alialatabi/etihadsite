@@ -7,7 +7,7 @@ import { CircleCheck, MessageCircle } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
-import { Card, Headline, btnCls, ctaCls, typeCls } from '@/components/curves';
+import { Card, Headline, btnCls, ctaCls, typeCls, noteCls } from '@/components/curves';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SummaryCard } from '@/components/builder/SummaryCard';
 import { loadSuccess, type OrderOk } from '@/components/builder/logic';
@@ -51,7 +51,7 @@ export default function OrderSuccessPage() {
       </Card>
 
       {waRequired && (
-        <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm font-medium text-brand-ink">
+        <p role="alert" className={cn(noteCls('error'), 'font-medium')}>
           {builder.success.whatsappRequired}
         </p>
       )}

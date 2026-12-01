@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { CloudUpload, FileDown, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { ACCEPTED_EXTENSIONS } from '@/config/defaults';
 import { builder, common, staff } from '@/content/ar';
-import { Card, cardCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, cardCls, ctaCls, fieldCls, typeCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { uploadLimitMb } from '@/lib/upload-limit';
@@ -142,7 +142,7 @@ export function StaffSheets({ layoutSettings, quality }: { layoutSettings: Layou
         {n > 1 && <p className={typeCls.small}>{staff.multiHint}</p>}
         {n > 0 && !s.ready && !busy && <p className={typeCls.small}>{staff.needValid}</p>}
         {failure && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{failure}</span>
           </p>

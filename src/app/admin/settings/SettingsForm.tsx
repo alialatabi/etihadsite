@@ -13,6 +13,8 @@ import { umToMm } from '@/lib/units';
 import { saveSettingsAction, type SettingsFormState } from '../actions';
 import { resolveShapeSpacing } from '@/lib/layout/spacing';
 import { RADIUS_FIELD, SHAPE_SPACING_FIELDS } from './fields';
+import { cn } from '@/lib/utils';
+import { noteCls } from '@/components/curves';
 
 interface TierRow {
   minSheets: string;
@@ -52,13 +54,13 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
   return (
     <form action={formAction} className="flex flex-col gap-6">
       {saved && !state.error ? (
-        <p role="status" className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-[15px] font-semibold text-success">
+        <p role="status" className={cn(noteCls('success'), 'flex items-center gap-2 px-4 py-3 text-[15px] font-semibold')}>
           <CheckIcon aria-hidden className="size-5 shrink-0" />
           {s.saved}
         </p>
       ) : null}
       {state.error ? (
-        <p role="alert" className="flex items-center gap-2 rounded-xl bg-brand-tint px-4 py-3 text-[15px] font-semibold text-brand-ink">
+        <p role="alert" className={cn(noteCls('error'), 'flex items-center gap-2 px-4 py-3 text-[15px] font-semibold')}>
           <CircleAlert aria-hidden className="size-5 shrink-0" />
           {state.error}
         </p>

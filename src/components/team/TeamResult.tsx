@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Download, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react';
 import { builder, team } from '@/content/ar';
-import { btnCls, ctaCls, typeCls } from '@/components/curves';
+import { btnCls, ctaCls, typeCls, noteCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { SizeInputs } from '@/components/builder/steps/SizeFields';
@@ -170,7 +170,7 @@ function ResultBody({
         <p className="text-sm text-ink-muted">{fillLtr(builder.ai.remaining, { n: remaining, attempts: <>{count(remaining, builder.ai.attempts)}</> })}</p>
       )}
       {failed && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+        <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{team.stretchFailed}</span>
         </p>

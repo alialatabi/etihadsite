@@ -5,7 +5,7 @@ import { CloudUpload, FileText, LoaderCircle, Plus, RefreshCw, Trash2, TriangleA
 import { ACCEPTED_EXTENSIONS, MAX_DESIGNS, MULTI_DESIGN_ENABLED } from '@/config/defaults';
 import { builder, common, fill } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
-import { Card, btnCls, cardCls, chipCls, typeCls } from '@/components/curves';
+import { Card, btnCls, cardCls, chipCls, typeCls, noteCls, iconBtnCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { fillLtr } from '@/components/fill-ltr';
@@ -165,7 +165,7 @@ function UploadDesign({ b }: { b: BuilderApi }) {
       {b.multi && <DesignCards b={b} limitMb={limitMb} addRef={addRef} onReplace={openReplace} onAdd={() => inputRef.current?.click()} />}
       {/* Mounted as soon as the box is ticked (like the status above), so the notice is read aloud when its text appears. */}
       {b.multi && (
-        <p role="status" className={capNotice ? 'rounded-xl bg-ground p-4 text-sm text-ink-soft' : 'sr-only'}>
+        <p role="status" className={capNotice ? noteCls('info') : 'sr-only'}>
           {capNotice ? fillLtr(builder.multi.limitNotice, { max: MAX_DESIGNS }) : ''}
         </p>
       )}
@@ -211,7 +211,7 @@ function UploadDesign({ b }: { b: BuilderApi }) {
       {shape === 'custom' && !design && <p className="text-sm text-ink-muted">{builder.upload.transparentHint}</p>}
 
       {designError && (
-        <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+        <div role="alert" className={cn(noteCls('error'), 'flex flex-wrap items-center gap-4')}>
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">{fillLtr(builder.upload.errors[designError], { mb: limitMb })}</p>
           {designError === 'no_alpha' && (
@@ -337,16 +337,16 @@ function DesignCard({ b, r, limitMb, onReplace }: { b: BuilderApi; r: DesignRow;
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-2">
-          <Button type="button" variant="outline" size="icon" className={cn(btnCls('outline'), 'size-11 rounded-[50%] p-0')} disabled={r.decoding} aria-label={fill(builder.multi.replaceN, { n })} onClick={onReplace}>
+          <Button type="button" variant="outline" size="icon" className={iconBtnCls()} disabled={r.decoding} aria-label={fill(builder.multi.replaceN, { n })} onClick={onReplace}>
             <RefreshCw className="size-4" aria-hidden />
           </Button>
-          <Button type="button" variant="outline" size="icon" className={cn(btnCls('outline'), 'size-11 rounded-[50%] p-0')} aria-label={fill(builder.multi.removeN, { n })} onClick={() => b.removeDesign(r.index)}>
+          <Button type="button" variant="outline" size="icon" className={iconBtnCls()} aria-label={fill(builder.multi.removeN, { n })} onClick={() => b.removeDesign(r.index)}>
             <Trash2 className="size-4" aria-hidden />
           </Button>
         </div>
       </div>
       {r.index > 0 && r.error && (
-        <div role="alert" className="mt-4 flex flex-wrap items-center gap-4 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+        <div role="alert" className={cn(noteCls('error'), 'mt-4 flex flex-wrap items-center gap-4')}>
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">{fillLtr(builder.upload.errors[r.error], { mb: limitMb })}</p>
           {r.error === 'no_alpha' && (
@@ -361,6 +361,6 @@ function DesignCard({ b, r, limitMb, onReplace }: { b: BuilderApi; r: DesignRow;
 }
 
 function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl bg-ground p-4 text-sm text-ink-soft">{children}</p>;
+  return <p className={noteCls('info')}>{children}</p>;
 }
 

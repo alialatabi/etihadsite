@@ -36,7 +36,7 @@ Used for: the footer, featured / new things (the AI designer, the goal step on t
 |---|---|---|---|
 | `--dark-ground` | `#121F34` | `bg-dark-ground` | dark section / card ground (= ink) |
 | `--dark-card` | `#1B2A44` | `bg-dark-card` | a card on the dark ground |
-| `--dark-text` | `#F5F5F7` | `text-dark-text` | text on dark (alias `paper`, kept: `text-paper`) |
+| `--dark-text` | `#F5F5F7` | `text-dark-text` | text on dark |
 | `--dark-muted` | `#A1A1A6` | `text-dark-muted` | grey on dark (6.4:1 on ground, 5.6:1 on dark-card) |
 | `--brand-light` | `#FF5C82` | `text-brand-light` | links and the eyebrow on dark (5.6:1 on ground, 4.9:1 on dark-card) |
 
@@ -107,7 +107,7 @@ Other `:root` variables: `--header-h` (3.5rem; 4rem from `sm`: exactly the heade
 - `glass-bar`: the header: `background: rgb(255 255 255 / .82); backdrop-filter: blur(20px) saturate(180%)` with a 1px `--line` bottom hairline. The header has no fixed descendants.
 - `dashed-divider`: 2px dashed `rgb(18 31 52 / .25)` top border (the cut line from the receipt board). Use sparingly: a divider inside a card, never decoration.
 - Motion: `anim-rise` (fade in + 8px rise, 0.4s ease-out; stagger with `animationDelay` in 60ms steps), clickable cards `transition-[translate,box-shadow] hover:-translate-y-0.5 hover:shadow-raised`, buttons `active:scale-[.98]`. All off under `prefers-reduced-motion` (`motion-reduce:` utilities or the media rule).
-- Removed: `scrap*`, `cta`, `paper-card`, `news-lines`, `grid-paper`, `halftone`, `torn*`, `paper-drop`, `sticker-edge*`, `tape-*`, `cut-circle`, `marker-note`, `anim-slap|draw|flutter`, the body grain, `bg-brand-gradient(-cta)`, `cut-line`. During the migration they stay defined as neutral legacy aliases; the cleanup step deletes them and a grep must find zero uses.
+- Removed: `scrap*`, `cta`, `paper-card`, `news-lines`, `grid-paper`, `halftone`, `torn*`, `paper-drop`, `sticker-edge*`, `tape-*`, `cut-circle`, `marker-note`, `anim-slap|draw|flutter`, the body grain, `bg-brand-gradient(-cta)`, `cut-line`, the tokens `--news*` `--tape` `shadow-paper` `paper` and the fonts `font-lalezar|rakkas|kufi|marker`. They are deleted from `globals.css`, and a grep finds zero uses.
 
 ## 4. Kit (`import { … } from '@/components/curves'`; server-safe, no client JS, usable inside client components)
 
@@ -119,6 +119,9 @@ Other `:root` variables: `--header-h` (3.5rem; 4rem from `sm`: exactly the heade
 | `cardCls(tone='white', size='md')` | tone `white` (white, `shadow-card`), `muted` (`bg-ground`, no shadow: a panel inside a white card), `dark` (`surface-dark`, no shadow; on a light ground add `shadow-raised` through `className`); size `sm` (`rounded-xl p-4 md:p-6`), `md` (`rounded-2xl p-6 md:p-8`), `lg` (`rounded-2xl md:rounded-3xl p-6 md:p-10`) | class string, includes `squircle relative` |
 | `chipCls(tone='muted')` | `lime` (discount / gift / free; navy text), `muted` (`bg-ground` ink text; on a ground background use `bg-white`), `ink` (navy, white text), `tint` (`bg-brand-tint text-brand-ink`: the admin "new" status, warnings), `success` (`bg-success/10 text-success`), `glass` (the `glass` utility) | capsule: `inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-sm font-semibold` (min 14px) |
 | `typeCls` | `display h1 h2 h3 lead body small eyebrow price stat` | class strings of §2 type |
+| `noteCls(tone='info')` | `info` (`bg-ground text-ink-soft`), `warning` (`bg-ground text-ink`: a note that warns and never blocks, e.g. too much text for the size), `error` (`bg-brand-tint text-brand-ink`), `success` (`bg-success/10 text-success`) | class string of a status box: `rounded-xl p-4 text-sm`, no border (§5). Layout goes through `cn` (`flex items-start gap-2`); on a ground background pass `bg-white`. Keep `role="alert"` on errors, `role="status"` on the rest |
+| `iconBtnCls(variant='outline')` | any `btnCls` variant | a 44px circular icon button: `btnCls(variant)` + `size-11 rounded-[50%] p-0` (so it has the pill's navy focus outline). Quantity +/-, remove / replace, the install prompt close. Add `shrink-0` / positioning through `cn` |
+| `whatsappCls` | (a string) | the green WhatsApp pill used on the public site (`bg-[#25D366]`, text `#052e16`, `min-h-12 px-6`, navy focus outline). Adjust size / position through `cn` (the floating button does). The admin `btn.whatsapp` is separate |
 | `choiceCls(selected)` | boolean | radio/checkbox card: `cardCls('white','sm')` + `rounded-xl`; selected = `ring-2 ring-ink` (plus the existing check / `aria-checked` state), unselected = `ring-1 ring-line`, hover `shadow-raised`. Never tilted. The `label` keeps wrapping its `input` |
 | `<Card>` | `as` (div section article li aside figure form), `tone`, `size`, className, rest | `cardCls` on one element |
 | `<Headline>` | `as='h1'\|'h2'\|'p'`, `size='display'\|'h1'\|'h2'`, `align='center'\|'start'`, `id`, `tabIndex`, `ref`, className, children | one heading element; text is exactly its children (no splitting) |
@@ -150,9 +153,9 @@ Every public Input, Textarea, SelectTrigger and Button that is not the main acti
 
 - **Choice card** (material, shape, AI vs upload): `choiceCls(selected)`.
 - **Stepper** (builder): a white `rounded-pill` track (`shadow-card`, `p-1.5`); each step a `StepNumber` (current `ink`, done `done`, upcoming `white`) with its label; the connector a 1px `bg-line` line. No dashed divider, no red.
-- **Quantity / size inputs:** `fieldCls.input`, number in `<Ltr>`; +/- buttons `btnCls('outline')` as circles `size-11 rounded-[50%] p-0`.
+- **Quantity / size inputs:** `fieldCls.input`, number in `<Ltr>`; +/- buttons `iconBtnCls()` (a 44px circle).
 - **Dialog:** `<DialogContent className="rounded-2xl squircle shadow-raised ring-0 p-6">`, title `typeCls.h3`, centred content where short. Overlay stays the shadcn one. Where touch matters pass `showCloseButton={false}` and render a `btnCls('ghost')` close button `size-11 rounded-[50%]`.
-- **Status boxes:** error `rounded-xl bg-brand-tint text-brand-ink p-4`; info `rounded-xl bg-ground text-ink-soft p-4` (on a ground background: `bg-white`); success `rounded-xl bg-success/10 text-success p-4` (`--success` is `#166534`; the old `#15803d` is 4.4:1 on the tint and fails). No borders.
+- **Status boxes** (`noteCls(tone)`): error `rounded-xl bg-brand-tint text-brand-ink p-4`; info `rounded-xl bg-ground text-ink-soft p-4` (on a ground background: `bg-white`); warning `rounded-xl bg-ground text-ink p-4` (a note that warns and never blocks: calm, not red); success `rounded-xl bg-success/10 text-success p-4` (`--success` is `#166534`; the old `#15803d` is 4.4:1 on the tint and fails). No borders.
 - **Inline text links:** `text-brand underline-offset-4 hover:underline font-medium` (red is for links: allowed). On dark: `text-brand-light`.
 - **Discounted price:** `<PriceTag was={<Money .../>} saving={…}>`: the saving goes in the one lime `Chip`.
 - **Tables:** `TableFrame` + `tableCls` (admin kit); public tables use the same strings.
@@ -163,7 +166,7 @@ Every public Input, Textarea, SelectTrigger and Button that is not the main acti
 1. **Continuous curve.** Every corner is soft (the radius ladder, `squircle` on large surfaces); nested corners follow inner = outer − padding. No square corners.
 2. **One font, three weights.** IBM Plex Sans Arabic only: headings 700, lead 500, details 400 (buttons 600).
 3. **The product is the hero.** One product (design, sheet, preview) in the middle, large, with space around it. Nothing busy behind it.
-4. **Red for action, lime for saving.** Red only on the main action button (one per view) and text links. Functional exceptions, documented: error text and error boxes (`brand-ink` / `brand-tint`), the admin "new" status chip (tint + red dot). Never red headings, prices, step numbers or decorations. Lime only as one capsule per view with navy text: discount first, then gift / free. Never lime text, never lime on large areas.
+4. **Red for action, lime for saving.** Red only on the main action button (one per view) and text links. Functional exceptions, documented: error text and error boxes (`brand-ink` / `brand-tint`), the admin "new" status chip (tint + red dot). Never red headings, prices, step numbers or decorations. Documented exception to the one-red-action rule: the header's site-wide «صمّم ستيكراتك» CTA (`ctaCls('sm')`) is global navigation and does not count toward the one-red-action-per-view rule; on the builder the step's own action is the main one. Lime only as one capsule per view with navy text: discount first, then gift / free. Never lime text, never lime on large areas.
 5. **Calm depth.** Layered soft shadows (`shadow-card`, `shadow-raised`, `shadow-float`) and the `glass` capsule for small information on dark or over a picture. No hard borders, no black shadows.
 6. **Centred, on an 8 grid.** Heroes, section headings, their lead and the hero CTA are centred; forms, tables and long text are start-aligned. Spacing in multiples of 8px.
 7. **No tilt, no decoration.** No `rotate-*`, no torn edges, tape, patterns, halftone, grain, stickers' die-cut edges, marker circles, gradients. Functional rotations (turned placements in sheet SVGs, `lucide-rotate-cw` icons, the sheet preview internals) are not decoration: keep them.
@@ -197,7 +200,7 @@ Every public Input, Textarea, SelectTrigger and Button that is not the main acti
 | `rounded-full` (pills, badges) | `rounded-pill` (except the circle design result) |
 | `shadow-paper` | `shadow-card` |
 | `bg-news`, `bg-news-light`, `bg-news-dark` | `bg-ground` (inside white) / `bg-surface-hover` |
-| `bg-paper` / `text-paper` on navy | `text-dark-text` (alias `paper` kept) |
+| `bg-paper` / `text-paper` on navy | `text-dark-text` (the `paper` alias is deleted) |
 | `border-dashed` 3px dividers, `cut-line`, `dashed-divider` | `border-line` hairline, or `dashed-divider` (new: 2px, light) inside cards only |
 | `bg-tape`, `tape-strip`, `tape-clear` | removed |
 | `text-brand` on headings / prices | `text-ink` |

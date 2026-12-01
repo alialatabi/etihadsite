@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Lock, LockOpen, TriangleAlert } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { fillLtr } from '@/components/fill-ltr';
-import { fieldCls } from '@/components/curves';
+import { fieldCls, noteCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { safeFormatCm, safeParseCm } from '../safe';
 import { SizeField } from '../SizeField';
@@ -130,7 +130,7 @@ export function SizeFields({ b, children, withLock }: { b: BuilderApi; children?
 
       <div id="size-msg" aria-live="polite">
         {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="alert" className={cn(noteCls('error'), 'flex items-start gap-2')}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{error}</span>
           </p>

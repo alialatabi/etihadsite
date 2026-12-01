@@ -10,6 +10,8 @@ import { safeFormatCm } from '../safe';
 import type { BuilderApi } from '../useBuilder';
 import { MultiSizeStep } from './MultiSizeStep';
 import { SizeFields, sizeError } from './SizeFields';
+import { cn } from '@/lib/utils';
+import { noteCls } from '@/components/curves';
 
 export function SizeStep({ b }: { b: BuilderApi }) {
   // Several designs: one size row per design (the single-design page below is untouched).
@@ -33,7 +35,7 @@ export function SizeStep({ b }: { b: BuilderApi }) {
       <TextWarningNote warning={textWarn} />
 
       {shrunk && !error && (
-        <p role="status" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-ink">
+        <p role="status" className={cn(noteCls('warning'), 'flex items-start gap-2')}>
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{builder.ai.shrinkWarning}</span>
         </p>
@@ -43,12 +45,12 @@ export function SizeStep({ b }: { b: BuilderApi }) {
         <div className="space-y-2">
           <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: b.dpi })}</p>
           {b.dpiState === 'warn' && (
-            <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
+            <p role="status" className={noteCls('warning')}>
               {builder.size.dpiWarn}
             </p>
           )}
           {b.dpiState === 'block' && (
-            <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+            <p role="alert" className={noteCls('error')}>
               {builder.size.dpiBlock}
             </p>
           )}

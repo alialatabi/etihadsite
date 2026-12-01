@@ -21,7 +21,10 @@ import {
   choiceCls,
   ctaCls,
   fieldCls,
+  iconBtnCls,
+  noteCls,
   typeCls,
+  whatsappCls,
 } from '@/components/curves';
 
 /** createElement without the per-component prop typing (the tests pass children as the third argument). */
@@ -57,6 +60,10 @@ const SAMPLES: Record<string, string> = {
     chipCls('lime'),
     choiceCls(true),
     choiceCls(false),
+    ...(['info', 'warning', 'error', 'success'] as const).map((t) => noteCls(t)),
+    iconBtnCls(),
+    iconBtnCls('ghost'),
+    whatsappCls,
   ].join(' '),
 };
 
@@ -301,6 +308,42 @@ describe('curves kit: class helpers', () => {
     expect(choiceCls(false)).not.toContain('ring-ink');
     expect(choiceCls(true)).toContain('rounded-xl');
     expect(choiceCls(true)).toContain('hover:shadow-raised');
+  });
+
+  it('noteCls: a rounded-xl p-4 text-sm box with no border, one tone each', () => {
+    for (const t of ['info', 'warning', 'error', 'success'] as const) {
+      for (const c of ['rounded-xl', 'p-4', 'text-sm']) expect(noteCls(t).split(' ')).toContain(c);
+      expect(noteCls(t)).not.toContain('border');
+    }
+    expect(noteCls()).toBe(noteCls('info'));
+    expect(noteCls('info')).toBe('rounded-xl bg-ground p-4 text-sm text-ink-soft');
+    // A warning never blocks and is not red: ground colour with navy text.
+    expect(noteCls('warning')).toContain('bg-ground');
+    expect(noteCls('warning')).toContain('text-ink');
+    expect(noteCls('warning')).not.toContain('brand');
+    expect(noteCls('error')).toContain('bg-brand-tint');
+    expect(noteCls('error')).toContain('text-brand-ink');
+    expect(noteCls('success')).toContain('bg-success/10');
+    expect(noteCls('success')).toContain('text-success');
+  });
+
+  it('iconBtnCls is a 44px circle on top of btnCls; the variant is kept', () => {
+    const c = iconBtnCls();
+    expect(c).toContain('size-11');
+    expect(c).toContain('rounded-[50%]');
+    expect(c).toContain('p-0');
+    expect(c).toContain('border-ink/15');
+    expect(c).toContain('focus-visible:outline-ink');
+    expect(iconBtnCls('ghost')).toContain('bg-transparent');
+    expect(iconBtnCls('ghost')).not.toContain('border-ink/15');
+  });
+
+  it('whatsappCls keeps WhatsApp green with dark green text and the navy focus outline', () => {
+    expect(whatsappCls).toContain('bg-[#25D366]');
+    expect(whatsappCls).toContain('text-[#052e16]');
+    expect(whatsappCls).toContain('rounded-pill');
+    expect(whatsappCls).toContain('min-h-12');
+    expect(whatsappCls).toContain('focus-visible:outline-ink');
   });
 
   it('typeCls has every §2 style', () => {
