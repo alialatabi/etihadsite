@@ -19,7 +19,7 @@ const under = (prefix: string) => (path: string) => path === prefix || path.star
 export function NavPending() {
   const { pending } = useLinkStatus();
   return pending ? (
-    <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[2px] bg-current/15 motion-safe:animate-pulse" />
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-pill bg-current/15 motion-safe:animate-pulse" />
   ) : null;
 }
 
@@ -61,13 +61,13 @@ export function AdminNav({ designAlerts = 0, className }: { designAlerts?: numbe
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={
-                  'relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-[2px] px-4 text-[15px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper ' +
-                  (active ? 'bg-paper font-bold text-ink' : 'font-medium text-paper/85 hover:bg-ink-hover')
+                  'relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-pill px-4 text-[15px] transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink ' +
+                  (active ? 'bg-ink font-semibold text-white' : 'font-medium text-ink-soft hover:bg-ground')
                 }
               >
                 {item.label}
                 {item.badge && item.badge > 0 ? (
-                  <span className="rounded-[2px] bg-brand-tint px-2 text-[14px] font-bold leading-6 text-brand-ink">
+                  <span className="rounded-pill bg-brand-tint px-2 text-[14px] font-semibold leading-6 text-brand-ink">
                     <Ltr>{item.badge}</Ltr>
                   </span>
                 ) : null}

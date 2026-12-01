@@ -1,0 +1,155 @@
+import { cn } from '@/lib/utils';
+
+/**
+ * Shared class builders of the curves kit (docs/DESIGN_SYSTEM.md §4). Plain strings, so any file can use them.
+ * The file name is lower-case on purpose: on Windows a `card.ts` next to `Card.tsx` would collide.
+ */
+
+/** The 3px navy focus outline (§8). `outline-solid` is needed on shadcn parts, whose `outline-none` would hide it. */
+const FOCUS = 'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2';
+const FOCUS_INK = `${FOCUS} focus-visible:outline-ink`;
+const FOCUS_LIGHT = `${FOCUS} focus-visible:outline-dark-text`;
+
+/**
+ * `rounded-pill` is not a size the shadcn class merger knows, so on its own it would not replace the Button's `rounded-lg`:
+ * the arbitrary twin `rounded-[999px]` makes the merge drop it (both give the same capsule).
+ */
+const PILL = 'rounded-pill rounded-[999px]';
+
+/* -------------------------------------------------------------------------- */
+/* Type                                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const typeCls = {
+  display: 'text-[34px] sm:text-5xl md:text-[64px] font-bold leading-[1.1]',
+  h1: 'text-[30px] md:text-[44px] font-bold leading-[1.15]',
+  h2: 'text-2xl md:text-[34px] font-bold leading-[1.2]',
+  h3: 'text-lg md:text-xl font-bold leading-snug',
+  lead: 'text-lg md:text-xl font-medium leading-relaxed text-ink-muted',
+  body: 'text-base leading-relaxed',
+  small: 'text-sm text-ink-muted',
+  eyebrow: 'text-sm font-semibold text-ink-muted',
+  price: 'text-[28px] md:text-[36px] font-bold leading-none text-ink',
+  stat: 'text-[32px] md:text-[40px] font-bold leading-none',
+} as const;
+
+/* -------------------------------------------------------------------------- */
+/* Buttons                                                                     */
+/* -------------------------------------------------------------------------- */
+
+const CTA_SIZE = {
+  sm: 'h-11 px-5 text-base',
+  md: 'h-12 px-7 text-[17px]',
+  lg: 'h-14 w-full px-8 text-lg',
+} as const;
+
+const CTA_TONE = {
+  brand: `bg-brand text-white hover:bg-brand-hover ${FOCUS_INK}`,
+  light: `bg-white text-ink hover:bg-ground ${FOCUS_LIGHT}`,
+} as const;
+
+/**
+ * THE main action of a view (one per view): a capsule, 600 weight. `brand` = red pill with white text; `light` = white pill
+ * with navy text, for a dark surface. For `<Link>`, `<a>`, `<button>` and the shadcn `<Button className>`
+ * (it neutralises the Button's bg, border, radius, height, text colour and focus ring).
+ */
+export function ctaCls(size: keyof typeof CTA_SIZE = 'md', tone: keyof typeof CTA_TONE = 'brand'): string {
+  return cn(
+    `inline-flex items-center justify-center gap-2 whitespace-nowrap ${PILL} border-0 font-semibold leading-none`,
+    'transition-[background-color,scale] duration-150 active:scale-[.98] motion-reduce:transition-none motion-reduce:active:scale-100',
+    'focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-60',
+    CTA_SIZE[size],
+    CTA_TONE[tone],
+  );
+}
+
+const BTN_LAYOUT = `inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap ${PILL} px-5 text-[16px] font-semibold leading-none transition-[background-color,color,scale] duration-150 active:scale-[.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-60`;
+
+/** Shared base of every other button (h-11 capsule, 16px semibold, navy focus outline). `outline-solid` is needed on a shadcn Button. */
+export const BTN_BASE = `${BTN_LAYOUT} ${FOCUS_INK}`;
+
+const BTN_VARIANT = {
+  ink: `${BTN_BASE} bg-ink text-white hover:bg-ink-hover`,
+  outline: `${BTN_BASE} border border-ink/15 bg-white text-ink hover:bg-ground`,
+  ghost: `${BTN_BASE} bg-transparent text-ink hover:bg-ground`,
+  danger: `${BTN_BASE} border border-brand-ink/30 bg-white text-brand-ink hover:bg-brand-tint`,
+  onDark: `${BTN_LAYOUT} ${FOCUS_LIGHT} bg-white/12 text-white hover:bg-white/20`,
+} as const;
+
+/**
+ * Every button that is not the main action: `ink` solid navy, `outline` white with a hairline, `ghost` no fill,
+ * `danger` white with red text (never a filled red), `onDark` for navy surfaces.
+ * For `<button>`, `<Link>`, `<a>` and the shadcn `<Button className>`.
+ */
+export function btnCls(variant: keyof typeof BTN_VARIANT = 'ink'): string {
+  return BTN_VARIANT[variant];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Fields                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Form pieces. `input` on Input, `select` on SelectTrigger (it overrides the frozen `h-8`), `textarea` on Textarea,
+ * `label` on `<label>`, `hint` for helper text, `error` for error text (keep `role="alert"` / `aria-live` where it exists).
+ */
+export const fieldCls = {
+  input:
+    'h-12 rounded-md border-input bg-white px-4 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+  select:
+    'w-full rounded-md border-input bg-white px-4 text-[16px] text-ink data-[size=default]:h-12 focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+  textarea:
+    'rounded-md border-input bg-white px-4 py-3 text-[16px] md:text-[16px] text-ink focus-visible:border-ink focus-visible:ring-[3px] focus-visible:ring-ink/15',
+  label: 'text-[15px] font-semibold leading-normal text-ink',
+  hint: 'text-[14px] leading-[1.4] text-ink-muted',
+  error: 'text-[14px] leading-[1.4] text-brand-ink',
+} as const;
+
+/* -------------------------------------------------------------------------- */
+/* Cards, chips, choices                                                       */
+/* -------------------------------------------------------------------------- */
+
+const CARD_TONE = {
+  white: 'bg-white text-ink shadow-card',
+  muted: 'bg-ground text-ink',
+  // A dark card sits on a light ground by default, so it is lifted. On a dark ground pass `shadow-none` through cn.
+  dark: 'surface-dark shadow-raised',
+} as const;
+
+const CARD_SIZE = {
+  sm: 'rounded-xl p-4 md:p-6',
+  md: 'rounded-2xl p-6 md:p-8',
+  lg: 'rounded-2xl md:rounded-3xl p-6 md:p-10',
+} as const;
+
+/** A card: `white` floats on `shadow-card`, `muted` is a panel inside a white card, `dark` is a navy surface. Includes `squircle relative`. */
+export function cardCls(tone: keyof typeof CARD_TONE = 'white', size: keyof typeof CARD_SIZE = 'md'): string {
+  return cn('squircle relative', CARD_TONE[tone], CARD_SIZE[size]);
+}
+
+const CHIP_TONE = {
+  lime: 'bg-discount text-discount-foreground',
+  muted: 'bg-ground text-ink',
+  ink: 'bg-ink text-white',
+  tint: 'bg-brand-tint text-brand-ink',
+  success: 'bg-success/10 text-success',
+  glass: 'glass',
+} as const;
+
+/** A capsule label (min 14px). `lime` is for saving only (discount, gift, free), one per view. */
+export function chipCls(tone: keyof typeof CHIP_TONE = 'muted'): string {
+  return cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-3 py-1 text-sm font-semibold', CHIP_TONE[tone]);
+}
+
+/**
+ * A radio/checkbox card: selected = 2px navy ring, unselected = 1px line ring (plus the visible check / `aria-checked`
+ * state the caller already shows). Never tilted. The `label` keeps wrapping its `input`.
+ */
+export function choiceCls(selected: boolean): string {
+  return cn(
+    cardCls('white', 'sm'),
+    'cursor-pointer transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-raised motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+    'has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
+    selected ? 'ring-2 ring-ink' : 'ring-1 ring-line',
+  );
+}

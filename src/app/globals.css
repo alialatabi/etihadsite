@@ -5,8 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Softy «قص ولزق» (cut and paste) collage system, see docs/DESIGN_SYSTEM.md.
- * Red #D01C4A is only 4.25:1 on the ground, so small red text uses --brand-ink.
+ * Softy «الورقة، بالمنحنيات» (the paper, with curves) design system, see docs/DESIGN_SYSTEM.md.
+ * Light grey ground, white cards on soft layered shadows, one font, navy surfaces for what is new,
+ * one red pill per view and a lime capsule for saving.
  */
 
 /* Owner request: small text was hard to read — bump the two smallest steps site-wide. */
@@ -22,30 +23,35 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
   --font-heading: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
-  --font-lalezar: var(--ff-lalezar), "Segoe UI", Tahoma, sans-serif;
-  --font-rakkas: var(--ff-rakkas), "Segoe UI", Tahoma, serif;
-  --font-kufi: var(--ff-kufi), "Segoe UI", Tahoma, sans-serif;
-  --font-marker: var(--ff-ruqaa), "Segoe UI", Tahoma, serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-  --color-discount: var(--discount);
-  --color-discount-foreground: var(--discount-foreground);
-  --color-paper: var(--paper);
-  --color-ink: var(--ink);
+
+  /* The curves tokens (§2). */
   --color-ground: var(--ground);
-  --color-news: var(--news);
-  --color-news-light: var(--news-light);
-  --color-news-dark: var(--news-dark);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-ink-muted: var(--ink-muted);
   --color-ink-hover: var(--ink-hover);
+  --color-line: var(--line);
+  --color-input: var(--input);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-hover: var(--brand-hover);
   --color-brand-ink: var(--brand-ink);
   --color-brand-tint: var(--brand-tint);
-  --color-tape: var(--tape);
-  --color-line: var(--line);
+  --color-discount: var(--discount);
+  --color-discount-foreground: var(--discount-foreground);
+  --color-success: var(--success);
+  --color-dark-ground: var(--dark-ground);
+  --color-dark-card: var(--dark-card);
+  --color-dark-text: var(--dark-text);
+  --color-dark-muted: var(--dark-muted);
+  --color-brand-light: var(--brand-light);
+  --color-paper: var(--dark-text);
+
+  /* shadcn semantic colours. */
   --color-ring: var(--ring);
-  --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -60,38 +66,66 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --shadow-paper: var(--paper-shadow);
-  --radius-sm: var(--radius);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-  --radius-3xl: var(--radius);
-  --radius-4xl: var(--radius);
+
+  /* Radius ladder (continuous curve). */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-3xl: 36px;
+  --radius-4xl: 44px;
+  --radius-pill: 999px;
+
+  /* Calm depth. */
+  --shadow-card: 0 1px 2px rgb(18 31 52 / 0.05), 0 12px 32px -8px rgb(18 31 52 / 0.1);
+  --shadow-raised: 0 2px 4px rgb(18 31 52 / 0.06), 0 24px 48px -20px rgb(18 31 52 / 0.3);
+  --shadow-float: 0 1px 2px rgb(18 31 52 / 0.06), 0 8px 24px -6px rgb(18 31 52 / 0.16);
+
+  /* LEGACY — removed by the cleanup step. */
+  --color-news: var(--news);
+  --color-news-light: var(--news-light);
+  --color-news-dark: var(--news-dark);
+  --color-tape: var(--tape);
+  --shadow-paper: 0 1px 2px rgb(18 31 52 / 0.05), 0 12px 32px -8px rgb(18 31 52 / 0.1);
+  --font-lalezar: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-rakkas: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-kufi: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
+  --font-marker: var(--font-sans), "Segoe UI", Tahoma, Arial, sans-serif;
 }
 
 :root {
-  /* = the header row (h-14) + its torn-edge padding (pb-2); keep in step with Header.tsx */
-  --header-h: 4rem;
-  --ground: #ece6da;
-  --news: #f4efe4;
-  --news-light: #f7f3ea;
-  --news-dark: #e2dccf;
-  --paper: #fdfbfa;
+  /* = the header row: h-14, h-16 from sm; keep in step with Header.tsx */
+  --header-h: 3.5rem;
+
+  /* Light. */
+  --ground: #f5f5f7;
+  --surface: #ffffff;
+  --surface-hover: #ededf0;
   --ink: #121f34;
   --ink-soft: #3d4659;
-  --ink-muted: #4a5265;
+  --ink-muted: #6e6e73;
   --ink-hover: #1b2b46;
+  --line: #e3e3e8;
+  --input: #86868b;
   --brand: #d01c4a;
   --brand-foreground: #ffffff;
+  --brand-hover: #b8163f;
   --brand-ink: #b8163f;
   --brand-tint: #fbe4ea;
-  --tape: rgb(255 154 31 / 0.82);
-  --line: #d3cab9;
-  /* Discount badges: vivid lime (owner request) with dark green text, ~14:1 contrast. Discounts only. */
+  /* The lime capsule: discount first, then gift / free. Text on it is always navy. */
   --discount: #b6ff1a;
-  --discount-foreground: #1a2e05;
+  --discount-foreground: #121f34;
+  --success: #166534;
 
+  /* Dark (navy surfaces). */
+  --dark-ground: #121f34;
+  --dark-card: #1b2a44;
+  --dark-text: #f5f5f7;
+  --dark-muted: #a1a1a6;
+  --brand-light: #ff5c82;
+
+  /* shadcn. */
   --background: var(--ground);
   --foreground: var(--ink);
   --card: #ffffff;
@@ -99,50 +133,34 @@
   --popover: #ffffff;
   --popover-foreground: var(--ink);
   --primary: var(--ink);
-  --primary-foreground: var(--paper);
-  --secondary: var(--news);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ground);
   --secondary-foreground: var(--ink);
-  --muted: var(--news);
+  --muted: var(--ground);
   --muted-foreground: var(--ink-muted);
-  --accent: var(--news-light);
+  --accent: var(--ground);
   --accent-foreground: var(--ink);
-  --destructive: #b8163f;
+  --destructive: var(--brand-ink);
   --border: var(--line);
-  --input: #7d8391;
-  --ring: var(--brand);
-  --radius: 2px;
+  --ring: var(--ink);
+  --radius: 0.75rem;
 
-  --paper-shadow: 0 14px 22px -12px rgb(30 24 12 / 0.45), 0 0 0 1px rgb(18 31 52 / 0.06);
-  --paper-drop: drop-shadow(0 8px 7px rgb(30 24 12 / 0.3));
-  --sticker-edge: drop-shadow(4px 0 0 #fff) drop-shadow(-4px 0 0 #fff) drop-shadow(0 4px 0 #fff) drop-shadow(0 -4px 0 #fff) drop-shadow(0 10px 10px rgb(30 24 12 / 0.28));
-  --sticker-edge-sm: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 5px 5px rgb(30 24 12 / 0.28));
-  --grid-line: rgb(40 110 190 / 0.22);
-  --pattern-news: repeating-linear-gradient(to bottom, rgb(18 31 52 / 0.22) 0 3px, transparent 3px 13px);
-  --pattern-grid: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  --logo-gradient: conic-gradient(from 210deg, #ff9a1f, #ee3a62, #8a2b8f, #ee3a62, #ff9a1f);
-  /* Torn paper edges, copied from the artboards (Dir-D-Base .d-torn, .d-torn4, .d-tornb). */
-  /* torn top and bottom, up to 7px */
-  --torn-edge: polygon(0.0% 3px, 3.3% 4px, 6.7% 6px, 10.0% 3px, 13.3% 4px, 16.7% 4px, 20.0% 1px, 23.3% 4px, 26.7% 4px, 30.0% 6px, 33.3% 1px, 36.7% 2px, 40.0% 1px, 43.3% 6px, 46.7% 5px, 50.0% 0px, 53.3% 7px, 56.7% 7px, 60.0% 5px, 63.3% 4px, 66.7% 1px, 70.0% 0px, 73.3% 4px, 76.7% 0px, 80.0% 1px, 83.3% 2px, 86.7% 0px, 90.0% 3px, 93.3% 3px, 96.7% 6px, 100.0% 4px, calc(100% - 0px) 10.0%, calc(100% - 0px) 20.0%, calc(100% - 0px) 30.0%, calc(100% - 0px) 40.0%, calc(100% - 0px) 50.0%, calc(100% - 0px) 60.0%, calc(100% - 0px) 70.0%, calc(100% - 0px) 80.0%, calc(100% - 0px) 90.0%, 100.0% calc(100% - 4px), 96.7% calc(100% - 3px), 93.3% calc(100% - 5px), 90.0% calc(100% - 3px), 86.7% calc(100% - 2px), 83.3% calc(100% - 7px), 80.0% calc(100% - 7px), 76.7% calc(100% - 6px), 73.3% calc(100% - 5px), 70.0% calc(100% - 2px), 66.7% calc(100% - 2px), 63.3% calc(100% - 2px), 60.0% calc(100% - 0px), 56.7% calc(100% - 5px), 53.3% calc(100% - 3px), 50.0% calc(100% - 6px), 46.7% calc(100% - 3px), 43.3% calc(100% - 7px), 40.0% calc(100% - 6px), 36.7% calc(100% - 0px), 33.3% calc(100% - 1px), 30.0% calc(100% - 6px), 26.7% calc(100% - 3px), 23.3% calc(100% - 7px), 20.0% calc(100% - 3px), 16.7% calc(100% - 1px), 13.3% calc(100% - 4px), 10.0% calc(100% - 5px), 6.7% calc(100% - 2px), 3.3% calc(100% - 1px), 0.0% calc(100% - 2px), 0px 90.0%, 0px 80.0%, 0px 70.0%, 0px 60.0%, 0px 50.0%, 0px 40.0%, 0px 30.0%, 0px 20.0%, 0px 10.0%);
-  /* torn on all four sides, up to 6px */
-  --torn-four: polygon(0.0% 6px, 4.2% 5px, 8.3% 1px, 12.5% 1px, 16.7% 1px, 20.8% 0px, 25.0% 5px, 29.2% 1px, 33.3% 3px, 37.5% 3px, 41.7% 1px, 45.8% 4px, 50.0% 1px, 54.2% 4px, 58.3% 1px, 62.5% 3px, 66.7% 1px, 70.8% 2px, 75.0% 6px, 79.2% 5px, 83.3% 2px, 87.5% 5px, 91.7% 1px, 95.8% 2px, 100.0% 5px, calc(100% - 4px) 12.5%, calc(100% - 1px) 25.0%, calc(100% - 6px) 37.5%, calc(100% - 1px) 50.0%, calc(100% - 2px) 62.5%, calc(100% - 5px) 75.0%, calc(100% - 2px) 87.5%, 100.0% calc(100% - 2px), 95.8% calc(100% - 0px), 91.7% calc(100% - 1px), 87.5% calc(100% - 3px), 83.3% calc(100% - 1px), 79.2% calc(100% - 4px), 75.0% calc(100% - 2px), 70.8% calc(100% - 3px), 66.7% calc(100% - 6px), 62.5% calc(100% - 3px), 58.3% calc(100% - 3px), 54.2% calc(100% - 5px), 50.0% calc(100% - 1px), 45.8% calc(100% - 1px), 41.7% calc(100% - 5px), 37.5% calc(100% - 5px), 33.3% calc(100% - 1px), 29.2% calc(100% - 1px), 25.0% calc(100% - 4px), 20.8% calc(100% - 6px), 16.7% calc(100% - 1px), 12.5% calc(100% - 6px), 8.3% calc(100% - 5px), 4.2% calc(100% - 4px), 0.0% calc(100% - 3px), 1px 87.5%, 0px 75.0%, 6px 62.5%, 1px 50.0%, 4px 37.5%, 2px 25.0%, 5px 12.5%);
-  /* torn bottom only, up to 12px: header bars */
-  --torn-bottom: polygon(0.0% 0px, 2.9% 0px, 5.9% 0px, 8.8% 0px, 11.8% 0px, 14.7% 0px, 17.6% 0px, 20.6% 0px, 23.5% 0px, 26.5% 0px, 29.4% 0px, 32.4% 0px, 35.3% 0px, 38.2% 0px, 41.2% 0px, 44.1% 0px, 47.1% 0px, 50.0% 0px, 52.9% 0px, 55.9% 0px, 58.8% 0px, 61.8% 0px, 64.7% 0px, 67.6% 0px, 70.6% 0px, 73.5% 0px, 76.5% 0px, 79.4% 0px, 82.4% 0px, 85.3% 0px, 88.2% 0px, 91.2% 0px, 94.1% 0px, 97.1% 0px, 100.0% 0px, calc(100% - 0px) 10.0%, calc(100% - 0px) 20.0%, calc(100% - 0px) 30.0%, calc(100% - 0px) 40.0%, calc(100% - 0px) 50.0%, calc(100% - 0px) 60.0%, calc(100% - 0px) 70.0%, calc(100% - 0px) 80.0%, calc(100% - 0px) 90.0%, 100.0% calc(100% - 7px), 97.1% calc(100% - 4px), 94.1% calc(100% - 2px), 91.2% calc(100% - 9px), 88.2% calc(100% - 1px), 85.3% calc(100% - 3px), 82.4% calc(100% - 7px), 79.4% calc(100% - 10px), 76.5% calc(100% - 7px), 73.5% calc(100% - 3px), 70.6% calc(100% - 11px), 67.6% calc(100% - 2px), 64.7% calc(100% - 0px), 61.8% calc(100% - 3px), 58.8% calc(100% - 5px), 55.9% calc(100% - 1px), 52.9% calc(100% - 2px), 50.0% calc(100% - 4px), 47.1% calc(100% - 7px), 44.1% calc(100% - 2px), 41.2% calc(100% - 4px), 38.2% calc(100% - 11px), 35.3% calc(100% - 12px), 32.4% calc(100% - 8px), 29.4% calc(100% - 8px), 26.5% calc(100% - 7px), 23.5% calc(100% - 2px), 20.6% calc(100% - 0px), 17.6% calc(100% - 0px), 14.7% calc(100% - 11px), 11.8% calc(100% - 8px), 8.8% calc(100% - 12px), 5.9% calc(100% - 0px), 2.9% calc(100% - 8px), 0.0% calc(100% - 6px), 0px 90.0%, 0px 80.0%, 0px 70.0%, 0px 60.0%, 0px 50.0%, 0px 40.0%, 0px 30.0%, 0px 20.0%, 0px 10.0%);
+  /* LEGACY — removed by the cleanup step. */
+  --news: var(--ground);
+  --news-light: var(--ground);
+  --news-dark: var(--surface-hover);
+  --tape: transparent;
 }
 
 @media (min-width: 640px) {
   :root {
-    --header-h: 4.5rem;
+    --header-h: 4rem;
   }
 }
 
-/* Legacy names, kept so unmigrated files keep working. Do not use in new code. */
-@utility glass {
-  background-color: #fff;
-  box-shadow: var(--paper-shadow);
-}
-
+/* LEGACY — removed by the cleanup step. */
 @utility bg-brand-gradient {
-  background-image: var(--logo-gradient);
+  background-image: none;
 }
 
 @utility bg-brand-gradient-cta {
@@ -157,11 +175,7 @@
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "tnum" 0;
-    /* Fine paper grain on the ground. */
-    background-image: radial-gradient(rgb(70 60 40 / 0.09) 1px, transparent 1.4px), radial-gradient(rgb(70 60 40 / 0.06) 1px, transparent 1.3px);
-    background-size: 6px 6px, 11px 11px;
-    background-position: 0 0, 3px 4px;
-    /* Safety net: tilted decorations never create horizontal scroll. */
+    /* Safety net: nothing creates horizontal scroll. */
     overflow-x: clip;
   }
   /* Admin pages (marked by src/app/admin/template.tsx) have their own top bar: hide the public header and footer. */
@@ -177,28 +191,67 @@
   h1, h2, h3, h4 {
     @apply font-heading;
   }
-  /* Dashed "cut line" divider (legacy name; same as .dashed-divider). */
-  .cut-line {
-    height: 0;
-    background: none;
-    border: 0;
-    border-block-start: 3px dashed rgb(18 31 52 / 0.45);
-  }
 }
 
 /* Plain classes in the components layer: any Tailwind utility overrides them. */
 @layer components {
-  /* A torn paper piece. The torn background lives on ::before, so the element itself is never clipped. */
+  /* Continuous corners where the browser supports them; elsewhere the plain radius stays. Never on pills or circles. */
+  @supports (corner-shape: squircle) {
+    .squircle {
+      corner-shape: squircle;
+    }
+  }
+
+  /* A navy surface: new or featured things, the footer. Children use the dark-* tokens. */
+  .surface-dark {
+    background-color: var(--dark-ground);
+    color: var(--dark-text);
+  }
+  .surface-dark :focus-visible {
+    outline-color: var(--dark-text);
+  }
+
+  /* A small translucent capsule for information on a dark surface or over a picture. LEAF elements only:
+     backdrop-filter makes an element the containing block of position:fixed descendants. */
+  .glass {
+    background: rgb(255 255 255 / 0.16);
+    border: 1px solid rgb(255 255 255 / 0.35);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    color: #fff;
+  }
+
+  /* The header bar (also the admin bar). It has no fixed descendants. */
+  .glass-bar {
+    background: rgb(255 255 255 / 0.82);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-block-end: 1px solid var(--line);
+  }
+
+  /* The cut line from the receipt board: a divider inside a card, never decoration. */
+  .dashed-divider {
+    height: 0;
+    background: none;
+    border: 0;
+    border-block-start: 2px dashed rgb(18 31 52 / 0.25);
+  }
+
+  /* Fade in and rise 8px; stagger with `animationDelay` in 60ms steps. */
+  .anim-rise {
+    animation: curves-rise 0.4s ease-out both;
+  }
+
+  /*
+   * LEGACY — removed by the cleanup step. Neutral aliases of the old «قص ولزق» classes, so pages that
+   * are not migrated yet look calm: no clip-path, no filter, no tilt, no patterns.
+   */
   .scrap {
-    /* Defaults live here, so a scrap nested in another scrap never inherits the parent's tone or edge. */
     --scrap-bg: #fff;
     --scrap-fg: var(--ink);
-    --scrap-img: none;
-    --scrap-img-size: auto;
-    --scrap-clip: var(--torn-edge);
+    --scrap-radius: 12px;
     position: relative;
     isolation: isolate;
-    filter: var(--paper-drop);
     color: var(--scrap-fg);
   }
   .scrap::before {
@@ -208,108 +261,99 @@
     z-index: -1;
     pointer-events: none;
     background-color: var(--scrap-bg);
-    background-image: var(--scrap-img);
-    background-size: var(--scrap-img-size);
-    clip-path: var(--scrap-clip);
+    border-radius: var(--scrap-radius);
   }
-  .scrap-flat { filter: none; }
-  .scrap-torn4 { --scrap-clip: var(--torn-four); }
-  .scrap-tornb { --scrap-clip: var(--torn-bottom); }
-  .scrap-square { --scrap-clip: none; }
+  .scrap-flat,
+  .scrap-torn4,
+  .scrap-tornb,
+  .scrap-square {
+    filter: none;
+  }
   .scrap-white { --scrap-bg: #fff; --scrap-fg: var(--ink); }
-  .scrap-navy { --scrap-bg: var(--ink); --scrap-fg: var(--paper); }
+  .scrap-navy { --scrap-bg: var(--ink); --scrap-fg: var(--dark-text); }
   .scrap-red { --scrap-bg: var(--brand); --scrap-fg: #fff; }
-  .scrap-news { --scrap-bg: var(--news-light); --scrap-img: var(--pattern-news); --scrap-fg: var(--ink); }
-  .scrap-grid { --scrap-bg: #fff; --scrap-img: var(--pattern-grid); --scrap-img-size: 22px 22px; --scrap-fg: var(--ink); }
-  .scrap-tape { --scrap-bg: var(--tape); --scrap-clip: none; --scrap-fg: var(--ink); filter: none; }
+  .scrap-news { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
+  .scrap-grid { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
+  .scrap-tape { --scrap-bg: var(--ground); --scrap-fg: var(--ink); }
   .scrap-discount { --scrap-bg: var(--discount); --scrap-fg: var(--discount-foreground); }
-  .scrap:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-  .scrap-navy:focus-visible { outline-color: var(--brand); }
+  .scrap:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .scrap-navy:focus-visible { outline-color: var(--dark-text); }
 
-  /* Main call to action: a red torn scrap in Lalezar. Use through ctaCls(). */
   .cta {
     --scrap-bg: var(--brand);
     --scrap-fg: #fff;
-    font-family: var(--ff-lalezar), "Segoe UI", Tahoma, sans-serif;
-    font-weight: 400;
+    --scrap-radius: 999px;
+    font-weight: 600;
     line-height: 1.2;
-    rotate: -2deg;
-    transition: rotate 0.15s ease-out, translate 0.15s ease-out;
+    transition: translate 0.15s ease-out;
   }
-  .cta:hover { rotate: 0deg; }
-  .cta:disabled, .cta[aria-disabled="true"], .cta[data-disabled] { rotate: 0deg; }
+  .cta:hover { --scrap-bg: var(--brand-hover); }
 
-  /* Flat card for forms and data. */
   .paper-card {
     background-color: #fff;
-    box-shadow: var(--paper-shadow);
+    border-radius: 28px;
+    box-shadow: var(--shadow-card);
   }
 
-  /* Decorative patterns (never under running text) and clip shapes. */
-  .news-lines { background-image: var(--pattern-news); }
-  .grid-paper { background-image: var(--pattern-grid); background-size: 22px 22px; }
-  .halftone { background-image: radial-gradient(var(--ink) 1.8px, transparent 2.2px); background-size: 10px 10px; }
-  .torn { clip-path: var(--torn-edge); }
-  .torn4 { clip-path: var(--torn-four); }
-  .tornb { clip-path: var(--torn-bottom); }
-
-  .paper-drop { filter: var(--paper-drop); }
-  .sticker-edge { filter: var(--sticker-edge); }
-  .sticker-edge-sm { filter: var(--sticker-edge-sm); }
-  .tape-strip { background: var(--tape); }
-  .tape-clear { background: rgb(255 255 255 / 0.62); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .news-lines,
+  .grid-paper,
+  .torn,
+  .torn4,
+  .tornb,
+  .paper-drop,
+  .sticker-edge,
+  .sticker-edge-sm {
+    background-image: none;
+    clip-path: none;
+    filter: none;
+  }
+  .halftone,
+  .tape-strip,
+  .tape-clear,
   .cut-circle {
-    border-radius: 50%;
-    background: var(--logo-gradient);
-    box-shadow: 0 0 0 7px #fff, 0 14px 22px -10px rgb(30 24 12 / 0.45);
+    display: none;
   }
-  .dashed-divider { border: 0; border-block-start: 3px dashed rgb(18 31 52 / 0.45); }
   .marker-note {
-    font-family: var(--ff-ruqaa), "Segoe UI", Tahoma, serif;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--brand);
   }
-
-  .anim-slap { animation: collage-slap 0.5s ease-out both; }
-  .anim-draw { animation: collage-draw 1.4s 0.3s ease-out both; }
-  .anim-flutter { animation: collage-flutter 4s ease-in-out infinite; }
+  .cut-line {
+    height: 0;
+    background: none;
+    border: 0;
+    border-block-start: 2px dashed rgb(18 31 52 / 0.25);
+  }
+  .anim-slap,
+  .anim-draw,
+  .anim-flutter {
+    animation: none;
+  }
 }
 
-/* Motion animates transform only; the tilt uses the separate `rotate` property, so the two combine. */
-@keyframes collage-slap {
-  0% { opacity: 0; transform: scale(1.35); }
-  60% { opacity: 1; transform: scale(0.97); }
-  100% { opacity: 1; transform: scale(1); }
-}
-@keyframes collage-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes collage-flutter {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(1.5deg); }
+@keyframes curves-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .anim-slap, .anim-draw, .anim-flutter { animation: none; }
+  .anim-rise { animation: none; }
   .cta { transition: none; }
 }
 
 /*
  * Unlayered on purpose: it beats shadcn's `ring-ring/50` utility (which sits in a layer), so the
- * focus ring of every shadcn part is full strength red, at least 3:1.
+ * focus ring of every shadcn part is full-strength navy (full-strength light on a navy surface), at least 3:1.
  */
 [data-slot]:focus-visible {
   --tw-ring-color: var(--ring);
 }
+.surface-dark [data-slot]:focus-visible {
+  --tw-ring-color: var(--dark-text);
+}
 
-/*
- * A CTA built on the shadcn Button: Button has `outline-none` and a red focus ring, which blends into the red scrap.
- * Unlayered, so it beats both: an explicit navy outline (outline-style is set here, so `outline-none` no longer hides it)
- * and no ring.
- */
+/* LEGACY — removed by the cleanup step. A CTA built on the shadcn Button: an explicit navy outline and no ring. */
 .cta:focus-visible {
   outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  outline-offset: 2px;
   --tw-ring-shadow: 0 0 #0000;
 }
 

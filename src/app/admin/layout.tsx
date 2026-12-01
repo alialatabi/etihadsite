@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { AdminNav } from '@/components/admin/AdminNav';
-import { StickerMark } from '@/components/collage';
+import { BrandMark, btnCls } from '@/components/curves';
 import { admin } from '@/content/ar';
 import { verifySession } from '@/lib/auth/session';
 import { getSettings } from '@/lib/settings';
@@ -41,23 +41,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       {authed ? (
-        <div className="scrap scrap-navy scrap-tornb sticky top-0 z-40 w-full pb-1.5">
+        <div className="glass-bar sticky top-0 z-40 w-full">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-6 md:flex-nowrap">
             <div className="order-1 flex min-w-0 items-center gap-3">
-              <StickerMark size={36} tilt={-6} priority />
-              <span className="truncate font-lalezar text-[22px] font-normal text-paper">{admin.title}</span>
+              <BrandMark size={36} priority />
+              <span className="truncate text-xl font-bold text-ink">{admin.title}</span>
             </div>
             <div className="order-2 ms-auto flex shrink-0 items-center gap-1 md:order-3">
               <Link
                 href="/"
-                className="inline-flex h-11 items-center rounded-[2px] px-3 text-[15px] font-medium text-paper/85 transition-colors hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+                className={btnCls('ghost')}
               >
                 {admin.nav.site}
               </Link>
               <form action={logoutAction}>
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center rounded-[2px] border border-paper/30 px-4 text-[15px] font-medium text-paper transition-colors hover:bg-ink-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+                  className={btnCls('outline')}
                 >
                   {admin.nav.logout}
                 </button>
