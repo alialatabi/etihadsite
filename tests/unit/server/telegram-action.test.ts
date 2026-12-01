@@ -88,6 +88,8 @@ describe('resendTelegramAction', () => {
     expect(await run()).toEqual({ status: 'sent' });
     expect(notifyShop).not.toHaveBeenCalled();
     expect(updateOrder).not.toHaveBeenCalled();
+    // the list showing this order as «not sent» is stale: the refresh also settles the «left the list» note
+    expect(revalidated).toEqual([['/admin'], [`/admin/orders/${ORDER_ID}`]]);
   });
 
   it('answers missing_file when the PDF is gone, without notifying', async () => {

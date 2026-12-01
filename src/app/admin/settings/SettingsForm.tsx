@@ -13,6 +13,7 @@ import { umToMm } from '@/lib/units';
 import { saveSettingsAction, type SettingsFormState } from '../actions';
 import { resolveShapeSpacing } from '@/lib/layout/spacing';
 import { RADIUS_FIELD, SHAPE_SPACING_FIELDS } from './fields';
+import { WhatsappMessagesPanel } from './WhatsappMessagesPanel';
 import { cn } from '@/lib/utils';
 import { noteCls } from '@/components/curves';
 
@@ -75,6 +76,8 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
         <Field name="area" label={s.area} defaultValue={settings.area} />
         <Field name="telegramChatId" label={s.telegramChatId} defaultValue={settings.telegramChatId} dir="ltr" />
       </Panel>
+
+      <WhatsappMessagesPanel initial={settings.whatsappMessages ?? []} />
 
       <Panel title={s.pricing} bodyClassName="flex flex-col gap-8">
         <div className="flex flex-col gap-3">

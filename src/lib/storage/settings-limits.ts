@@ -18,3 +18,12 @@ export const AI_PER_IP_MAX = 100;
 
 /** Highest AI generations per day for the whole site. */
 export const AI_SITE_MAX = 10_000;
+
+/** Most saved WhatsApp messages. */
+export const MAX_WHATSAPP_MESSAGES = 30;
+
+/** Longest WhatsApp message name (characters, as `String.length`). */
+export const WHATSAPP_NAME_MAX = 60;
+
+/** Longest WhatsApp message text (characters, as `String.length`). */
+export const WHATSAPP_TEXT_MAX = 1000;

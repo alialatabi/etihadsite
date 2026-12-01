@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { admin, fill } from '@/content/ar';
+import { canvasToBlob, releaseCanvas } from '@/lib/design/canvas.client';
 import { loadPdfjs, type PdfjsModule } from '@/lib/design/decode.client';
 import { reportClientError } from '@/lib/monitoring/report.client';
 import { cn } from '@/lib/utils';
@@ -18,13 +19,16 @@ type PdfDocument = Awaited<ReturnType<PdfjsModule['getDocument']>['promise']>;
 /** One PDF is fetched + rasterised at a time across the whole page (the orders list can hold hundreds). */
 const renderQueue = createSerialQueue();
 
-/** Start loading a thumbnail when its box is within this distance of the viewport. */
+/** Start loading a card preview when its box is within this distance of the viewport. */
 const NEAR_VIEWPORT = '300px';
 
 /**
  * Draws page 1 of an order's stored sheet PDF (GET /api/admin/files/<orderId>/pdf) onto a canvas.
  * The URL is fetched per render and never cached: on cloud storage it redirects to a 60 s signed link.
- * `thumb` waits until it is near the viewport; `large` starts at once. Never throws: failure shows a short message.
+ * `card` waits until it is near the viewport; `large` starts at once. Never throws: failure shows a short message.
+ * A `card` keeps a small JPEG of the drawing and frees the canvas at once: a list of hundreds of cards would
+ * otherwise hold about 1.8 MB of pixels per drawn card for as long as the page lives, and a phone browser
+ * that runs out of canvas memory answers with a null context. `large` (one per page) keeps its canvas.
  */
 export function SheetPdfPreview({
   orderId,
@@ -41,7 +45,8 @@ export function SheetPdfPreview({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(variant === 'large');
   // The orderId the result belongs to; null while loading.
-  const [done, setDone] = useState<{ orderId: string; ok: boolean } | null>(null);
+  // `url` is the card's JPEG (an object URL), absent for `large`.
+  const [done, setDone] = useState<{ orderId: string; ok: boolean; url?: string } | null>(null);
 
   // Set once this box's job has begun running; from then on leaving the viewport no longer cancels it.
   const startedRef = useRef(false);
@@ -72,7 +77,7 @@ export function SheetPdfPreview({
     startedRef.current = false;
     const ac = new AbortController();
     const { signal } = ac;
-    renderQueue(async () => {
+    renderQueue(async (): Promise<Blob | boolean> => {
       startedRef.current = true;
       const job = createJobSignal(signal);
       const js = job.signal;
@@ -114,14 +119,19 @@ export function SheetPdfPreview({
         } finally {
           js.removeEventListener('abort', onAbort);
         }
-        return !signal.aborted;
+        if (signal.aborted) return false;
+        // The white background is painted, so JPEG is safe.
+        return variant === 'card' ? await canvasToBlob(canvas, 'image/jpeg', 0.85) : true;
       } finally {
+        if (variant === 'card' && canvasRef.current) releaseCanvas(canvasRef.current);
         job.dispose();
         if (pdf) await pdf.destroy().catch(() => undefined);
       }
     }, signal).then(
-      (ok) => {
-        if (!signal.aborted && ok) setDone({ orderId, ok: true });
+      (result) => {
+        // The object URL is made only now, after the abort check, so an aborted job leaks none.
+        if (signal.aborted || !result) return;
+        setDone({ orderId, ok: true, url: result instanceof Blob ? URL.createObjectURL(result) : undefined });
       },
       (e) => {
         if (signal.aborted) return;
@@ -135,10 +145,16 @@ export function SheetPdfPreview({
     return () => ac.abort();
   }, [near, orderId, variant]);
 
+  const doneUrl = done?.url;
+  useEffect(() => {
+    if (!doneUrl) return;
+    return () => URL.revokeObjectURL(doneUrl);
+  }, [doneUrl]);
+
   const state = done && done.orderId === orderId ? (done.ok ? 'ready' : 'error') : 'loading';
   const baseLabel = fill(admin.preview.label, { no: displayNo });
   const label = state === 'error' ? `${baseLabel} - ${admin.preview.error}` : baseLabel;
-  const small = variant === 'thumb';
+  const card = variant === 'card';
 
   return (
     <div
@@ -149,24 +165,29 @@ export function SheetPdfPreview({
       style={{ aspectRatio: `${SHEET_ASPECT.width} / ${SHEET_ASPECT.height}` }}
       className={cn(
         'relative w-full overflow-hidden bg-white',
-        small ? 'max-w-24 rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
+        card ? 'mx-auto max-w-[120px] rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
         className,
       )}
     >
       <canvas
         ref={canvasRef}
-        className={cn('absolute inset-0 block size-full', state !== 'ready' && 'invisible')}
+        className={cn('absolute inset-0 block size-full', (state !== 'ready' || doneUrl) && 'invisible')}
         aria-hidden="true"
       />
+      {state === 'ready' && doneUrl && done?.orderId === orderId ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a blob: URL made here; next/image has nothing to optimise
+        <img src={doneUrl} alt="" decoding="async" aria-hidden="true" className="absolute inset-0 block size-full" />
+      ) : null}
       {state !== 'ready' ? (
         <div
           className={cn(
             'absolute inset-0 flex items-center justify-center p-2 text-center font-sans text-ink-muted',
-            small ? 'text-sm leading-tight' : 'text-sm',
+            // The card box is only 120px wide: 14px text, tight leading, long words may break, so the message fits.
+            card ? 'break-words text-[14px] leading-[1.3]' : 'text-sm',
             state === 'loading' && 'animate-pulse bg-ground',
           )}
         >
-          {state === 'error' ? admin.preview.error : small ? <span className="sr-only">{admin.preview.loading}</span> : admin.preview.loading}
+          {state === 'error' ? admin.preview.error : admin.preview.loading}
         </div>
       ) : null}
     </div>

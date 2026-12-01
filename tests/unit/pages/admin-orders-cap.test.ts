@@ -1,15 +1,29 @@
-/** The admin orders list says so when it hit the 1000-order cap of listOrders(). No JSX here (the glob is *.test.ts). */
+/**
+ * The admin orders list no longer reads listOrders() (so it has no 1000-order cap and no cap notice), and its
+ * Telegram column. No JSX here (the glob is *.test.ts).
+ */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { OrderRecord } from '@/lib/types';
+import type { PageQuery } from './fake-orders-storage';
 
 let orders: OrderRecord[] = [];
+const calls = vi.hoisted(() => [] as PageQuery[]);
 vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
-vi.mock('@/lib/storage', () => ({ getStorage: () => ({ listOrders: async () => orders }) }));
+vi.mock('@/lib/storage', async () => {
+  const { fakeOrdersStorage } = await import('./fake-orders-storage');
+  return { getStorage: () => fakeOrdersStorage(() => orders, calls) };
+});
 vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ retentionDays: 30 }) }));
 vi.mock('@/components/admin/SheetPdfPreview', () => ({ SheetPdfPreview: () => null }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  // OrderStatusControl refreshes the router after a failed save; static markup has no app router mounted.
+  useRouter: () => ({ refresh() {} }),
+}));
 
 import OrdersPage from '@/app/admin/page';
+import { ORDERS_PAGE_SIZE } from '@/config/defaults';
 import { admin } from '@/content/ar';
 
 function record(i: number): OrderRecord {
@@ -40,17 +54,18 @@ function record(i: number): OrderRecord {
   } as OrderRecord;
 }
 
-const html = async () => renderToStaticMarkup(await OrdersPage());
+const html = async (sp: Record<string, string> = {}) =>
+  renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve(sp) }));
 
-describe('admin orders list cap', () => {
-  it('shows the notice only when exactly 1000 orders came back', async () => {
-    expect(admin.orders.capped).toBe('يظهر آخر 1000 طلب فقط.');
+describe('admin orders list size', () => {
+  it('the cap notice is gone: a full thousand orders show one page and no «last 1000» line', async () => {
+    expect(admin.orders.capped).toBe('يظهر آخر 1000 طلب فقط.'); // the string stays (pinned), the page no longer shows it
     orders = Array.from({ length: 1000 }, (_, i) => record(i));
-    expect(await html()).toContain(admin.orders.capped);
-    orders = Array.from({ length: 999 }, (_, i) => record(i));
-    expect(await html()).not.toContain(admin.orders.capped);
-    orders = [];
-    expect(await html()).not.toContain(admin.orders.capped);
+    calls.length = 0;
+    const out = await html();
+    expect(out).not.toContain(admin.orders.capped);
+    expect(out.split('<article').length - 1).toBe(ORDERS_PAGE_SIZE);
+    expect(calls[0]).toEqual({ limit: ORDERS_PAGE_SIZE, offset: 0 });
   });
 });
 
@@ -69,12 +84,13 @@ describe('admin orders list Telegram column', () => {
     expect(out).not.toContain(admin.orders.telegramDownload);
   });
 
-  it('not sent: download link to the PDF and the send button', async () => {
+  it('not sent: the send button; the PDF link is the card download button, not a second one in the Telegram block', async () => {
     orders = [withTelegram(2, 'failed', new Date().toISOString())];
     const out = await html();
-    expect(out).toContain(admin.orders.telegramDownload);
+    expect(out).not.toContain(admin.orders.telegramDownload);
+    expect(out).toContain(admin.orders.downloadPdf);
     expect(out).toContain(admin.orders.telegramResend);
-    expect(out).toContain(`/api/admin/files/${orders[0]?.orderId}/pdf`);
+    expect(out.split(`/api/admin/files/${orders[0]?.orderId}/pdf`)).toHaveLength(2);
     expect(out).toContain(admin.orders.telegramFailed);
   });
 

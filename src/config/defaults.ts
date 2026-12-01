@@ -112,10 +112,13 @@ export const DESIGN_DELETE_MIN_AGE_MS = 2 * 60 * 60 * 1000;
 
 /**
  * listOrders() answers at most this many orders (the newest, Supabase `limit=1000`): everything that
- * searches or counts "all orders" from that list only covers those. One constant for every page that says so
- * (the orders list and the admin designs search).
+ * searches or counts "all orders" from that list only covers those (the admin designs search). The orders list
+ * itself no longer reads that list: it pages in storage (`listOrdersPage`, ORDERS_PAGE_SIZE).
  */
 export const ORDERS_LIST_CAP = 1000;
+
+/** Orders per page of the admin orders list (/admin). */
+export const ORDERS_PAGE_SIZE = 12;
 
 /** Each retention purge only looks at items created in [cutoff − this many days, cutoff). */
 export const PURGE_WINDOW_DAYS = 30;

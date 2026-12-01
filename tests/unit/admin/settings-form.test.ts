@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { parseSettingsForm } from '@/app/admin/settings/parse-form';
 import { LAYOUT_MM_FIELDS } from '@/app/admin/settings/fields';
 import { admin } from '@/content/ar';
+import { whatsapp } from '@/content/ar/whatsapp';
+import { shopSettingsSchema } from '@/lib/storage/settings-schema';
 import type { ShopSettings } from '@/lib/types';
 
 const E = admin.settings.errors;
+const W = whatsapp.errors;
 const INVALID = admin.settings.invalid;
 
 /**
@@ -61,6 +64,11 @@ const CURRENT: ShopSettings = {
 
 type Overrides = Record<string, string | null>;
 type TierCells = [string | number, string | number];
+
+type MessageCells = [string, string];
+const messagesJson = (rows: MessageCells[]) => JSON.stringify(rows.map(([name, text]) => ({ name, text })));
+/** `n` valid, distinct messages. */
+const manyMessages = (n: number) => messagesJson(Array.from({ length: n }, (_, i): MessageCells => [`رسالة ${i + 1}`, `نص ${i + 1}`]));
 
 const tiersJson = (rows: TierCells[]) => JSON.stringify(rows.map(([minSheets, percent]) => ({ minSheets, percent })));
 
@@ -155,6 +163,7 @@ const RULES: { rule: string; error: string; alone: Overrides; stacked?: Override
   { rule: 'quickPicks', error: E.quickPicks, alone: { quickPicks: '10.5' }, stacked: { quickPicks: '10.5,6000' } },
   { rule: 'quickPicksRange', error: E.quickPicksRange, alone: { quickPicks: '10,6000' } },
   { rule: 'number', error: E.number, alone: { paperPrice: '800.5' } },
+  { rule: 'whatsappMessages (too many)', error: W.tooMany, alone: { whatsappMessages: manyMessages(31) } },
   { rule: 'schema (zod, last)', error: INVALID, alone: { deliveryFeeIqd: '' } },
 ];
 
@@ -376,5 +385,126 @@ describe('parseSettingsForm: accepted form', () => {
     parse({ shopName: 'Other', circleMargin: '9', tiers: '[]', quickPicks: '' });
     parse({ paperPrice: 'x' });
     expect(CURRENT).toEqual(before);
+  });
+});
+
+describe('parseSettingsForm: WhatsApp messages', () => {
+  const STORED: ShopSettings = {
+    ...CURRENT,
+    whatsappMessages: [
+      { name: 'جاهز', text: 'هلا {الاسم}، طلبك {رقم الطلب} جاهز' },
+      { name: 'تأخير', text: 'نعتذر عن التأخير' },
+    ],
+  };
+  type Row = { name: string; text: string };
+  const json = (v: unknown) => JSON.stringify(v);
+  const rowsOf = (n: number, extra: Row[] = []): Row[] => [...extra, ...(JSON.parse(manyMessages(n)) as Row[])];
+
+  it('a form without the field (a tab opened before the feature) keeps the stored messages', () => {
+    const result = parseSettingsForm(formOf({ shopName: 'Other' }), STORED);
+    expect(result.ok && result.settings.whatsappMessages).toEqual(STORED.whatsappMessages);
+    // With none stored, no key is added.
+    expect('whatsappMessages' in settingsOf()).toBe(false);
+  });
+
+  it('a form with the field replaces the stored messages', () => {
+    const result = parseSettingsForm(formOf({ whatsappMessages: messagesJson([['واحد', 'نص واحد']]) }), STORED);
+    expect(result.ok && result.settings.whatsappMessages).toEqual([{ name: 'واحد', text: 'نص واحد' }]);
+  });
+
+  it('an empty list saves as [] and clears the stored messages', () => {
+    const result = parseSettingsForm(formOf({ whatsappMessages: '[]' }), STORED);
+    expect(result.ok && result.settings.whatsappMessages).toEqual([]);
+    expect(settingsOf({ whatsappMessages: '[]' }).whatsappMessages).toEqual([]);
+  });
+
+  it('trims names and texts and turns CRLF into LF; newlines inside the text stay', () => {
+    const s = settingsOf({ whatsappMessages: messagesJson([['  جاهز  ', '  سطر 1\r\nسطر 2\n\nسطر 4  \r\n']]) });
+    expect(s.whatsappMessages).toEqual([{ name: 'جاهز', text: 'سطر 1\nسطر 2\n\nسطر 4' }]);
+  });
+
+  it('rows blank in BOTH fields are dropped, whitespace counts as blank', () => {
+    const s = settingsOf({ whatsappMessages: messagesJson([['', ''], ['جاهز', 'نص'], ['  ', '\r\n \n'], ['', ' ']]) });
+    expect(s.whatsappMessages).toEqual([{ name: 'جاهز', text: 'نص' }]);
+    expect(settingsOf({ whatsappMessages: messagesJson([['', ''], [' ', ' ']]) }).whatsappMessages).toEqual([]);
+  });
+
+  it('a row blank in one field only gives errors.blank', () => {
+    expect(errorOf({ whatsappMessages: messagesJson([['جاهز', '']]) })).toBe(W.blank);
+    expect(errorOf({ whatsappMessages: messagesJson([['', 'نص']]) })).toBe(W.blank);
+    expect(errorOf({ whatsappMessages: messagesJson([['  ', 'نص']]) })).toBe(W.blank);
+    expect(errorOf({ whatsappMessages: messagesJson([['جاهز', ' \r\n ']]) })).toBe(W.blank);
+  });
+
+  it('duplicate names (after trimming) give errors.duplicate; another spelling or a shared text is fine', () => {
+    expect(errorOf({ whatsappMessages: messagesJson([['جاهز', 'أ'], ['جاهز', 'ب']]) })).toBe(W.duplicate);
+    expect(errorOf({ whatsappMessages: messagesJson([['جاهز', 'أ'], [' جاهز ', 'ب']]) })).toBe(W.duplicate);
+    expect(errorOf({ whatsappMessages: messagesJson([['Ready', 'أ'], ['ready', 'ب']]) })).toBeNull();
+    expect(errorOf({ whatsappMessages: messagesJson([['أ', 'نص'], ['ب', 'نص']]) })).toBeNull();
+  });
+
+  it('at most 30 messages; the blank rows that are dropped do not count', () => {
+    expect(errorOf({ whatsappMessages: manyMessages(31) })).toBe(W.tooMany);
+    expect(settingsOf({ whatsappMessages: manyMessages(30) }).whatsappMessages).toHaveLength(30);
+    const padded = json([...rowsOf(30), ...Array.from({ length: 5 }, (): Row => ({ name: '', text: '' }))]);
+    expect(settingsOf({ whatsappMessages: padded }).whatsappMessages).toHaveLength(30);
+  });
+
+  it('name at most 60 characters, text at most 1000, counted after trimming and CRLF to LF', () => {
+    const check = (name: string, text: string) => errorOf({ whatsappMessages: messagesJson([[name, text]]) });
+    expect(check('ا'.repeat(60), 'نص')).toBeNull();
+    expect(check('ا'.repeat(61), 'نص')).toBe(W.tooLong);
+    expect(check(` ${'ا'.repeat(60)} `, 'نص')).toBeNull();
+    expect(check('اسم', 'ن'.repeat(1000))).toBeNull();
+    expect(check('اسم', 'ن'.repeat(1001))).toBe(W.tooLong);
+    // 250 CRLF pairs are 500 characters on the wire but 250 once stored.
+    expect(check('اسم', '\r\n'.repeat(250) + 'ن'.repeat(750))).toBeNull();
+    expect(check('اسم', `${'ن'.repeat(1000)}  \n `)).toBeNull();
+  });
+
+  it('not JSON, not an array, or an entry that is not an object of two strings: invalid', () => {
+    for (const raw of [
+      '{nope',
+      '',
+      'null',
+      '"text"',
+      '{"name":"a","text":"b"}',
+      '[null]',
+      '["a"]',
+      '[[]]',
+      '[{"name":"a"}]',
+      '[{"text":"b"}]',
+      '[{"name":1,"text":"b"}]',
+      '[{"name":"a","text":null}]',
+      '[{"name":"a","text":["b"]}]',
+    ]) {
+      expect(errorOf({ whatsappMessages: raw }), raw).toBe(INVALID);
+    }
+  });
+
+  it('the checks run in a fixed order: shape, blank, too many, too long, duplicate', () => {
+    const longName = 'ا'.repeat(61);
+    // blank beats too many, too long and duplicate
+    expect(errorOf({ whatsappMessages: json(rowsOf(31, [{ name: 'x', text: '' }])) })).toBe(W.blank);
+    expect(errorOf({ whatsappMessages: json([{ name: 'a', text: 'b' }, { name: 'a', text: '' }, { name: longName, text: 'b' }]) })).toBe(W.blank);
+    // too many beats too long and duplicate
+    expect(errorOf({ whatsappMessages: json(rowsOf(30, [{ name: longName, text: 'b' }])) })).toBe(W.tooMany);
+    expect(errorOf({ whatsappMessages: json(rowsOf(30, [{ name: 'رسالة 1', text: 'b' }])) })).toBe(W.tooMany);
+    // too long beats duplicate
+    expect(errorOf({ whatsappMessages: json([{ name: 'a', text: 'b' }, { name: 'a', text: 'ن'.repeat(1001) }]) })).toBe(W.tooLong);
+    // an entry of the wrong shape beats all of them
+    expect(errorOf({ whatsappMessages: json([...rowsOf(31), 5]) })).toBe(INVALID);
+  });
+
+  it('what the parser saves always passes the stored-settings schema', () => {
+    const s = settingsOf({ whatsappMessages: messagesJson([['  جاهز ', 'هلا {الاسم}\r\nطلبك'], ['', ''], ['تأخير', 'نعتذر']]) });
+    expect(shopSettingsSchema.safeParse(s).success).toBe(true);
+  });
+
+  it('does not change the stored settings object it was given', () => {
+    const before = structuredClone(STORED);
+    parseSettingsForm(formOf({ whatsappMessages: messagesJson([['x', 'y']]) }), STORED);
+    parseSettingsForm(formOf({ whatsappMessages: '{nope' }), STORED);
+    expect(STORED).toEqual(before);
   });
 });

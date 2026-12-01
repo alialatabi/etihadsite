@@ -5,6 +5,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { btn } from '@/components/admin/kit';
 import { admin } from '@/content/ar';
 import { cn } from '@/lib/utils';
+import { useOrdersNotice } from './OrdersNotice';
 import { resendTelegramAction, type TelegramResendState } from './telegram-action';
 
 const c = admin.orders;
@@ -29,24 +30,33 @@ const MESSAGES: Record<Exclude<TelegramResendState['status'], 'idle' | 'sent'>, 
   not_found: c.telegramNotFound,
 };
 
-const compact = 'h-11 w-full px-1.5 text-[14px]';
-
 /**
- * Telegram cell for an order that has NOT reached Telegram: download the print PDF, or send
- * it now. `pdfPurged` (older than the retention) hides both: the file is gone.
+ * Telegram block of an order card for an order that has NOT reached Telegram: why, and a button to send
+ * the print PDF now. `pdfPurged` (older than the retention) replaces the button with a note: the file is
+ * gone. The card has its own «تنزيل ورقة A4», so there is no second download here.
+ * `orderNo` is for the note above the list that confirms a send whose card then leaves a filtered list.
  */
 export function TelegramCell({
   orderId,
+  orderNo,
   reason,
   pdfPurged,
 }: {
   orderId: string;
+  orderNo: string;
   reason: string;
   pdfPurged: boolean;
 }) {
-  const [state, action, pending] = useActionState<TelegramResendState, FormData>(resendTelegramAction, {
-    status: 'idle',
-  });
+  const notice = useOrdersNotice();
+  const [state, action, pending] = useActionState<TelegramResendState, FormData>(
+    async (prev, formData) => {
+      const res = await resendTelegramAction(prev, formData);
+      // Before the refreshed list can arrive (and remove this card from a «not sent» filter).
+      if (res.status === 'sent') notice.remember(orderId, { kind: 'telegram', no: orderNo });
+      return res;
+    },
+    { status: 'idle' },
+  );
 
   // After a successful send the form (and the focused button) is removed: move focus to the
   // check mark, whose sr-only text is then read out. The status region below stays mounted.
@@ -58,21 +68,18 @@ export function TelegramCell({
 
   const message = state.status === 'idle' || state.status === 'sent' ? null : MESSAGES[state.status];
   return (
-    <div className={cn('flex flex-col gap-2 whitespace-normal', !sent && 'w-[7rem]')}>
+    <div className="flex w-full flex-col gap-2 whitespace-normal">
       {sent ? (
         <TelegramSentMark markRef={markRef} />
       ) : (
         <>
-          <span className="text-[14px] leading-[1.4] text-ink-muted">{reason}</span>
+          <span className="text-[14px] leading-[1.4] text-ink-soft">{reason}</span>
           {pdfPurged ? (
             <span className="text-[14px] leading-[1.4] text-brand-ink">{c.telegramFileMissing}</span>
           ) : (
             <form action={action} className="flex flex-col gap-2">
               <input type="hidden" name="orderId" value={orderId} />
-              <a href={`/api/admin/files/${orderId}/pdf`} download className={cn(btn.outline, compact)}>
-                {c.telegramDownload}
-              </a>
-              <button type="submit" disabled={pending} className={cn(btn.ink, compact)}>
+              <button type="submit" disabled={pending} className={cn(btn.ink, 'w-full')}>
                 {pending ? c.telegramSending : c.telegramResend}
               </button>
             </form>

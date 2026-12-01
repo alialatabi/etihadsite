@@ -7,6 +7,9 @@ import {
   MAX_DISCOUNT_TIERS,
   MAX_QUICK_PICKS,
   MAX_TIER_PERCENT,
+  MAX_WHATSAPP_MESSAGES,
+  WHATSAPP_NAME_MAX,
+  WHATSAPP_TEXT_MAX,
 } from './settings-limits';
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
@@ -44,6 +47,21 @@ export const sheetCostEntrySchema = z.object({
 export const accountingSchema = z.object({
   sheetCosts: z.array(sheetCostEntrySchema).max(MAX_SHEET_COST_ENTRIES),
 });
+
+/**
+ * The owner's saved WhatsApp messages. The same rules as parseSettingsForm (names trimmed, 1..60,
+ * unique by exact string; text 1..1000): a value the form saved must never fail here, because a stored
+ * value that fails sends the whole site back to the default settings.
+ */
+export const whatsappMessagesSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(WHATSAPP_NAME_MAX),
+      text: z.string().min(1).max(WHATSAPP_TEXT_MAX),
+    }),
+  )
+  .max(MAX_WHATSAPP_MESSAGES)
+  .refine((rows) => new Set(rows.map((r) => r.name)).size === rows.length, 'duplicate message name');
 
 export const shopSettingsSchema = z.object({
   shopName: z.string().min(1).max(80),
@@ -89,6 +107,8 @@ export const shopSettingsSchema = z.object({
   }),
   // Absent until the owner enters the first sheet cost; never in DEFAULT_SETTINGS.
   accounting: accountingSchema.optional(),
+  // Absent until the owner writes the first message; never in DEFAULT_SETTINGS. Owner-only (see toPublicSettings).
+  whatsappMessages: whatsappMessagesSchema.optional(),
 });
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

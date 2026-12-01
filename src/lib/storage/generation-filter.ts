@@ -59,7 +59,7 @@ const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF
  * Control characters and lone surrogates become spaces; trimmed and cut to SEARCH_TEXT_MAX CHARACTERS (code points,
  * so an emoji is never cut in half).
  */
-function cleanSearchText(raw: unknown): string {
+export function cleanSearchText(raw: unknown): string {
   const clean = String(raw ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(LONE_SURROGATE_RE, " ");
   return Array.from(clean.trim()).slice(0, SEARCH_TEXT_MAX).join("").trim();
 }
@@ -80,7 +80,7 @@ const ISO_DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(:\d{2}(\.\d{1,3})
  * Absent → undefined; a valid strict ISO 8601 instant (zone required, year 1..9999) → Date; anything else → null
  * (the filter then yields no rows). `new Date("1")` or a zone-less string would otherwise depend on the server's time zone.
  */
-function parseDate(v: unknown): Date | null | undefined {
+export function parseDate(v: unknown): Date | null | undefined {
   if (v === undefined || v === null || v === "") return undefined; // absent
   if (typeof v !== "string" || v.length > 40) return null;
   const m = ISO_DATE_TIME_RE.exec(v);
