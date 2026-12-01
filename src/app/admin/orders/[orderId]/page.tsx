@@ -86,9 +86,9 @@ export default async function OrderDetailPage({
       {updated ? (
         <p
           role="status"
-          className="mb-4 flex items-center gap-2 rounded-[2px] bg-news px-4 py-3 text-[15px] font-medium text-ink shadow-[inset_0_0_0_1px_rgb(18_31_52/0.12)]"
+          className="mb-4 flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-[15px] font-semibold text-success"
         >
-          <Check aria-hidden className="size-5 shrink-0 text-[#0b5a2e]" />
+          <Check aria-hidden className="size-5 shrink-0" />
           {d.statusSaved}
         </p>
       ) : null}
@@ -216,7 +216,7 @@ export default async function OrderDetailPage({
               <Row label={d.subtotal}>{money(pv.subtotalIqd, !!pv.material)}</Row>
               <Row label={d.delivery}>{money(pv.deliveryFeeIqd)}</Row>
             </dl>
-            {/* Dashed cut line, as in the customer price summary. */}
+            {/* Dashed cut line inside the card, as in the customer price summary. */}
             <div aria-hidden className="dashed-divider my-3" />
             <dl>
               <div className="flex items-baseline justify-between gap-4 py-1">

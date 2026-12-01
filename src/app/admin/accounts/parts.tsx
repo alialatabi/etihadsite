@@ -37,7 +37,7 @@ export function Delta({ current, previous }: { current: number | null; previous:
 
 export function MiniStat({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-[2px] bg-white p-4 shadow-paper">
+    <div className="min-w-0 rounded-xl bg-white p-4 shadow-card">
       <p className="text-[14px] font-semibold leading-[1.4] text-ink-muted">{label}</p>
       <p className="mt-1 break-words text-[20px] font-bold leading-tight tabular-nums text-ink">{children}</p>
       {hint ? <p className="mt-1 text-[14px] leading-[1.4] text-ink-muted">{hint}</p> : null}
@@ -212,7 +212,7 @@ export function HistoryTable({
           {[...rows].reverse().map((r) => {
             const selected = r.key === selectedKey;
             return (
-              <TableRow key={r.key} className={cn(tableCls.row, selected && 'bg-news font-bold')}>
+              <TableRow key={r.key} className={cn(tableCls.row, selected && 'bg-ground font-bold')}>
                 <TableCell className={tdNum}>
                   <Link
                     href={r.key === currentKey ? '/admin/accounts' : `/admin/accounts?week=${r.key}`}
@@ -241,7 +241,7 @@ export function HistoryTable({
               </TableRow>
             );
           })}
-          <TableRow className="border-line bg-news-light font-bold hover:bg-news-light">
+          <TableRow className="border-line bg-ground font-bold hover:bg-ground">
             <TableCell className={td}>{c.total}</TableCell>
             <TableCell className={tdNum}>
               <Ltr>{total.orders}</Ltr>

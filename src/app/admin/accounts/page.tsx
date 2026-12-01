@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Download } from 'lucide-react';
-import { AdminPageHeader, InfoStrip, Panel, Pill, btn, segment } from '@/components/admin/kit';
-import { MarkerCircle } from '@/components/collage';
+import { AdminPageHeader, InfoStrip, Panel, Pill, btn, segment, segmentTrack } from '@/components/admin/kit';
 import { fillLtr } from '@/components/fill-ltr';
 import { Ltr } from '@/components/Ltr';
 import { admin, common, order } from '@/content/ar';
@@ -50,17 +49,19 @@ export default async function AccountsPage({
         description={A.description}
         actions={
           <>
-            <Link href={prevHref} className={segment(false)}>
-              {A.prevWeek}
-            </Link>
-            {!view.isCurrent ? (
-              <Link href={nextHref} className={segment(false)}>
-                {A.nextWeek}
+            <div className={segmentTrack}>
+              <Link href={prevHref} className={segment(false)}>
+                {A.prevWeek}
               </Link>
-            ) : null}
-            <Link href="/admin/accounts" aria-current={view.isCurrent ? 'page' : undefined} className={segment(view.isCurrent)}>
-              {A.thisWeek}
-            </Link>
+              {!view.isCurrent ? (
+                <Link href={nextHref} className={segment(false)}>
+                  {A.nextWeek}
+                </Link>
+              ) : null}
+              <Link href="/admin/accounts" aria-current={view.isCurrent ? 'page' : undefined} className={segment(view.isCurrent)}>
+                {A.thisWeek}
+              </Link>
+            </div>
             <a href={`/api/admin/accounts/export?week=${weekKey}`} download className={btn.outline}>
               <Download aria-hidden className="size-[18px]" />
               {A.download}
@@ -77,20 +78,20 @@ export default async function AccountsPage({
       </div>
 
       {first(sp.saved) === '1' ? (
-        <p role="status" className="rounded-[2px] border border-[#15803d]/30 bg-white px-4 py-3 text-[15px] font-bold text-[#15803d]">
+        <p role="status" className="rounded-xl bg-success/10 px-4 py-3 text-[15px] font-semibold text-success">
           {A.costForm.saved}
         </p>
       ) : null}
 
       {errorMessage ? (
-        <p role="alert" className="rounded-[2px] border border-[#b91c1c]/30 bg-white px-4 py-3 text-[15px] font-bold text-[#b91c1c]">
+        <p role="alert" className="rounded-xl bg-brand-tint px-4 py-3 text-[15px] font-semibold text-brand-ink">
           {errorMessage}
         </p>
       ) : null}
 
       {week.costMissing ? (
         <>
-          <div role="alert" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint px-4 py-3 text-brand-ink">
+          <div role="alert" className="rounded-xl bg-brand-tint px-4 py-3 text-brand-ink">
             <p className="text-[16px] font-bold">{A.noCost.title}</p>
             <p className="mt-1 text-[15px] leading-normal">{A.noCost.text}</p>
           </div>
@@ -105,15 +106,15 @@ export default async function AccountsPage({
         <Kpi label={A.kpi.cost}>
           <Amount v={week.costIqd} />
         </Kpi>
-        {/* Full width on phones and a single line, so the marker loop never wraps around a 7-digit amount. */}
+        {/* Full width on phones and a single line, so a 7-digit amount never wraps. */}
         <div className="col-span-2 min-w-0 md:col-span-1">
           <Kpi label={A.kpi.profit} hint={week.profitIqd === null ? A.profitNeedsCost : A.kpi.profitHint} tone="ink">
             {week.profitIqd === null ? (
               admin.orders.missing
             ) : (
-              <MarkerCircle animate={false} className="whitespace-nowrap">
+              <span className="whitespace-nowrap">
                 <Amount v={week.profitIqd} />
-              </MarkerCircle>
+              </span>
             )}
           </Kpi>
         </div>

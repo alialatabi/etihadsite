@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { Panel, btn, field } from '@/components/admin/kit';
-import { SectionTitle, StickerMark } from '@/components/collage';
+import { field } from '@/components/admin/kit';
+import { BrandMark, Card, SectionTitle, ctaCls } from '@/components/curves';
 import { PendingSubmit } from '@/components/admin/PendingSubmit';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,10 +15,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error } = await searchParams;
   return (
     <div className="flex min-h-[60vh] items-center justify-center py-6">
-      <Panel as="div" className="w-full max-w-sm" bodyClassName="flex flex-col gap-6 !p-8">
+      <Card as="div" className="flex w-full max-w-sm flex-col gap-6">
         <div className="flex flex-col items-center gap-4 text-center">
-          <StickerMark size={56} tilt={-6} alt={common.brand} priority />
-          <SectionTitle as="h1" size="sm" tilt={-1.5}>{admin.login.title}</SectionTitle>
+          <BrandMark size={56} alt={common.brand} priority />
+          <SectionTitle as="h1" size="sm" align="center">{admin.login.title}</SectionTitle>
         </div>
         <form action={loginAction} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
@@ -30,11 +30,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               {error === 'rate' ? admin.login.rateLimited : admin.login.error}
             </p>
           ) : null}
-          <PendingSubmit shadcn className={`${btn.primary} w-full`}>
+          <PendingSubmit shadcn className={ctaCls('lg')}>
             {admin.login.submit}
           </PendingSubmit>
         </form>
-      </Panel>
+      </Card>
     </div>
   );
 }

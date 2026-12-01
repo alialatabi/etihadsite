@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AdminPageHeader, EmptyState, segment } from '@/components/admin/kit';
+import { AdminPageHeader, EmptyState, segment, segmentTrack } from '@/components/admin/kit';
 import { Ltr } from '@/components/Ltr';
 import { admin, common } from '@/content/ar';
 import { requireAdmin } from '@/lib/auth/guard';
@@ -36,16 +36,20 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         className="mb-0"
         title={S.title}
         description={S.note}
-        actions={RANGE_OPTIONS.map((d) => (
-          <Link
-            key={d}
-            href={`/admin/stats?days=${d}`}
-            aria-current={d === days ? 'page' : undefined}
-            className={segment(d === days)}
-          >
-            {S.ranges[String(d) as keyof typeof S.ranges]}
-          </Link>
-        ))}
+        actions={
+          <div className={segmentTrack}>
+            {RANGE_OPTIONS.map((d) => (
+              <Link
+                key={d}
+                href={`/admin/stats?days=${d}`}
+                aria-current={d === days ? 'page' : undefined}
+                className={segment(d === days)}
+              >
+                {S.ranges[String(d) as keyof typeof S.ranges]}
+              </Link>
+            ))}
+          </div>
+        }
       />
 
       {!st.hasData ? <EmptyState title={S.empty} /> : null}
@@ -103,8 +107,8 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
                   ) : null}
                 </span>
               </div>
-              <div className="h-3 overflow-hidden rounded-[2px] bg-news" aria-hidden="true">
-                <div className="h-full rounded-[2px] bg-ink" style={{ width: `${f.ofFirstPct}%` }} />
+              <div className="h-3 overflow-hidden rounded-pill bg-ground" aria-hidden="true">
+                <div className="h-full rounded-pill bg-ink" style={{ width: `${f.ofFirstPct}%` }} />
               </div>
             </li>
           ))}
