@@ -4,9 +4,17 @@
  * caller; it does the session check, the read, the save and the redirect.
  */
 import { admin } from '@/content/ar';
-import { MAX_DISCOUNT_TIERS, MAX_QUICK_PICKS, MAX_TIER_PERCENT } from '@/lib/storage/settings-limits';
+import { whatsapp } from '@/content/ar/whatsapp';
+import {
+  MAX_DISCOUNT_TIERS,
+  MAX_QUICK_PICKS,
+  MAX_TIER_PERCENT,
+  MAX_WHATSAPP_MESSAGES,
+  WHATSAPP_NAME_MAX,
+  WHATSAPP_TEXT_MAX,
+} from '@/lib/storage/settings-limits';
 import { shopSettingsSchema } from '@/lib/storage/settings-schema';
-import type { ShopSettings } from '@/lib/types';
+import type { ShopSettings, WhatsappMessage } from '@/lib/types';
 import { mmToUm } from '@/lib/units';
 import { LAYOUT_MM_FIELDS } from './fields';
 
@@ -21,6 +29,38 @@ const formMmToUm = (f: FormData, k: string) => {
 };
 
 const s = admin.settings;
+
+/**
+ * The `whatsappMessages` field: a JSON `[{ name, text }]`. Names and texts are trimmed and CRLF becomes LF
+ * BEFORE any length is counted; rows blank in both fields are dropped (an untouched new row). The checks run in a
+ * fixed order and the first failing one decides: shape (invalid), one blank field, too many, too long, duplicate name.
+ * The same rules are in `whatsappMessagesSchema` (what is stored), which must never reject what this saves.
+ */
+function parseWhatsappMessages(raw: string): { ok: true; messages: WhatsappMessage[] } | { ok: false; error: string } {
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: s.invalid };
+  }
+  if (!Array.isArray(list)) return { ok: false, error: s.invalid };
+  const rows: WhatsappMessage[] = [];
+  for (const entry of list as unknown[]) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return { ok: false, error: s.invalid };
+    const { name, text } = entry as Record<string, unknown>;
+    if (typeof name !== 'string' || typeof text !== 'string') return { ok: false, error: s.invalid };
+    rows.push({ name: name.trim(), text: text.replace(/\r\n/g, '\n').trim() });
+  }
+  const messages = rows.filter((r) => r.name !== '' || r.text !== '');
+  const errors = whatsapp.errors;
+  if (messages.some((m) => m.name === '' || m.text === '')) return { ok: false, error: errors.blank };
+  if (messages.length > MAX_WHATSAPP_MESSAGES) return { ok: false, error: errors.tooMany };
+  if (messages.some((m) => m.name.length > WHATSAPP_NAME_MAX || m.text.length > WHATSAPP_TEXT_MAX)) {
+    return { ok: false, error: errors.tooLong };
+  }
+  if (new Set(messages.map((m) => m.name)).size !== messages.length) return { ok: false, error: errors.duplicate };
+  return { ok: true, messages };
+}
 
 export type SettingsFormResult = { ok: true; settings: ShopSettings } | { ok: false; error: string };
 
@@ -68,6 +108,12 @@ export function parseSettingsForm(formData: FormData, current: ShopSettings): Se
   const nums = [m.paper.pricePerSheetIqd, m.plastic.pricePerSheetIqd, pricing.minSheets, pricing.maxSheets, ...tiers.flatMap((x) => [x.minSheets, x.percent])];
   if (nums.some((n) => !Number.isInteger(n))) return { ok: false, error: s.errors.number };
 
+  // A form without the field (a tab opened before the feature existed) keeps what is stored: only an ABSENT
+  // field (null) means that; an empty string is a bad value.
+  const messagesRaw = formData.get('whatsappMessages');
+  const messages = typeof messagesRaw === 'string' ? parseWhatsappMessages(messagesRaw) : null;
+  if (messages && !messages.ok) return { ok: false, error: messages.error };
+
   // marginUm stays as stored: it is only the fallback of a shape without its own margin, and the
   // form writes all four per-shape margins explicitly below.
   const layout: ShopSettings['layout'] = { ...current.layout, allowRotate: formData.get('allowRotate') === 'on' };
@@ -92,6 +138,7 @@ export function parseSettingsForm(formData: FormData, current: ShopSettings): Se
       siteDailyLimit: intOf(formData, 'aiSite'),
     },
     layout,
+    ...(messages ? { whatsappMessages: messages.messages } : {}),
   };
 
   const parsed = shopSettingsSchema.safeParse(candidate);

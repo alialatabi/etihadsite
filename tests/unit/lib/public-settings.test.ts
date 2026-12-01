@@ -38,6 +38,24 @@ describe("toPublicSettings", () => {
     expect(toPublicSettings(full).pricing).toEqual(full.pricing);
   });
 
+  it("removes the owner's WhatsApp messages entirely, so no text can reach a visitor's browser", () => {
+    const withMessages = {
+      ...full,
+      whatsappMessages: [
+        { name: "جاهز", text: "طلبك جاهز يا {الاسم}" },
+        { name: "سري", text: "نص خاص بالمحل" },
+      ],
+    };
+    const copy = structuredClone(withMessages);
+    const pub = toPublicSettings(withMessages);
+    expect("whatsappMessages" in pub).toBe(false);
+    const json = JSON.stringify(pub);
+    expect(json).not.toContain("whatsappMessages");
+    expect(json).not.toContain("طلبك جاهز");
+    expect(json).not.toContain("نص خاص بالمحل");
+    expect(withMessages).toEqual(copy);
+  });
+
   it("does not touch the object it was given", () => {
     const copy = structuredClone(full);
     toPublicSettings(full);

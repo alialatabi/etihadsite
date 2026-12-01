@@ -24,7 +24,7 @@ import type { ShopSettings } from '@/lib/types';
  * page for every visitor). Same type, same keys: values the browser never needs are blanked
  * (the Telegram chat id that receives orders, the AI anti-abuse limits, and the per-sheet prices
  * while pricesPublished is false: the builder never shows them then). The shop's sheet costs
- * (`accounting`) are confidential and removed entirely. Pages that hand
+ * (`accounting`) are confidential and removed entirely, and so are the owner's WhatsApp messages (`whatsappMessages`). Pages that hand
  * `settings` to a 'use client' component pass it through here; server components and the
  * admin may use the full object.
  */
@@ -32,6 +32,8 @@ export function toPublicSettings(settings: ShopSettings): ShopSettings {
   // The shop's own costs are confidential: removed, not blanked.
   const rest: ShopSettings = { ...settings };
   delete rest.accounting;
+  // The owner's WhatsApp messages are never needed by a visitor: removed, not blanked.
+  delete rest.whatsappMessages;
   const { pricing } = rest;
   const publicPricing = settings.pricesPublished
     ? pricing

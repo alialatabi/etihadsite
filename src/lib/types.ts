@@ -391,6 +391,18 @@ export interface ShopSettings {
    * enters the first cost. CONFIDENTIAL: toPublicSettings removes it before anything reaches a browser.
    */
   accounting?: AccountingSettings;
+  /**
+   * The owner's named WhatsApp messages (admin settings «رسائل الواتساب», picked in the dialog on the
+   * orders list). OPTIONAL and not in DEFAULT_SETTINGS: absent until the owner writes the first one.
+   * Names are unique. Owner-only: toPublicSettings removes it before anything reaches a browser.
+   */
+  whatsappMessages?: WhatsappMessage[];
+}
+
+/** One saved WhatsApp message. `text` may hold the placeholders of src/content/ar/whatsapp.ts `tokens`. */
+export interface WhatsappMessage {
+  name: string;
+  text: string;
 }
 
 /** What one A4 sheet costs the shop to print, from `from` on (an append-only history). */
