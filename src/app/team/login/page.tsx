@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { Panel, btn, field } from '@/components/admin/kit';
-import { SectionTitle, StickerMark } from '@/components/collage';
+import { BrandMark, Card, SectionTitle, ctaCls, fieldCls } from '@/components/curves';
 import { PendingSubmit } from '@/components/admin/PendingSubmit';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,30 +24,30 @@ export default async function TeamLoginPage({ searchParams }: { searchParams: Pr
   const { error } = await searchParams;
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-6">
-      <Panel as="div" className="w-full max-w-sm" bodyClassName="flex flex-col gap-6 !p-8">
+      <Card as="div" className="flex w-full max-w-sm flex-col gap-6">
         <div className="flex flex-col items-center gap-4 text-center">
-          <StickerMark size={56} tilt={-6} alt={common.brand} priority />
-          <SectionTitle as="h1" size="sm" tilt={-1.5}>{team.login.title}</SectionTitle>
+          <BrandMark size={56} alt={common.brand} priority />
+          <SectionTitle as="h1" size="sm" align="center">{team.login.title}</SectionTitle>
         </div>
         <form action={staffLoginAction} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="phone" className={field.label}>{team.login.phone}</Label>
-            <Input id="phone" name="phone" type="tel" inputMode="numeric" required autoFocus autoComplete="username" dir="ltr" className={field.input} />
+            <Label htmlFor="phone" className={fieldCls.label}>{team.login.phone}</Label>
+            <Input id="phone" name="phone" type="tel" inputMode="numeric" required autoFocus autoComplete="username" dir="ltr" className={fieldCls.input} />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="password" className={field.label}>{team.login.password}</Label>
-            <Input id="password" name="password" type="password" required autoComplete="current-password" dir="ltr" className={field.input} />
+            <Label htmlFor="password" className={fieldCls.label}>{team.login.password}</Label>
+            <Input id="password" name="password" type="password" required autoComplete="current-password" dir="ltr" className={fieldCls.input} />
           </div>
           {error ? (
-            <p role="alert" className={field.error}>
+            <p role="alert" className={fieldCls.error}>
               {errorText(error)}
             </p>
           ) : null}
-          <PendingSubmit shadcn className={`${btn.primary} w-full`}>
+          <PendingSubmit shadcn className={ctaCls('lg')}>
             {team.login.submit}
           </PendingSubmit>
         </form>
-      </Panel>
+      </Card>
     </div>
   );
 }

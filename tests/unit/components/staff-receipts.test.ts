@@ -132,7 +132,7 @@ describe('ReceiptCard', () => {
         expect(i.tag).toContain('type="text"');
         expect(i.tag).toContain('inputMode="decimal"');
         expect(i.tag).toContain('dir="ltr"');
-        expect(i.tag).toContain('h-11');
+        expect(i.tag).toContain('h-12');
       }
       expect(render(card('x a4.png', 1000, 1400))).toContain('for="receipt-sp-topUm-r1"');
     });

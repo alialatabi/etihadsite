@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { Circle, Shapes, Square } from 'lucide-react';
 import { builder, team } from '@/content/ar';
+import { cardCls, choiceCls, fieldCls } from '@/components/curves';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import type { Corners, Shape } from '@/lib/types';
@@ -55,14 +56,14 @@ export function TeamShape({
               tabIndex={radioTabIndex(i, selectedIndex)}
               onClick={() => onShape(id)}
               className={cn(
-                'paper-card flex min-h-11 items-center gap-4 p-4 text-start transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-col sm:items-start sm:gap-3',
-                selected ? 'outline outline-[3px] outline-ink' : 'hover:bg-news-light',
+                choiceCls(selected),
+                'flex min-h-11 items-center gap-4 text-start focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-col sm:items-start sm:gap-3',
               )}
             >
               <span
                 className={cn(
-                  'flex size-14 shrink-0 items-center justify-center rounded-[2px]',
-                  selected ? 'bg-ink text-paper' : 'bg-news text-ink',
+                  'flex size-14 shrink-0 items-center justify-center rounded-md',
+                  selected ? 'bg-ink text-white' : 'bg-ground text-ink',
                 )}
               >
                 <Icon className="size-7" aria-hidden />
@@ -77,8 +78,8 @@ export function TeamShape({
       </div>
 
       {shape === 'rect' && (
-        <fieldset className="paper-card p-4">
-          <legend className="px-1 text-sm font-medium text-ink">{builder.shape.corners}</legend>
+        <fieldset className={cardCls('muted', 'sm')}>
+          <legend className={cn(fieldCls.label, 'px-1')}>{builder.shape.corners}</legend>
           <RadioGroup value={corners} onValueChange={(v) => onCorners(v as Corners)} className="mt-1 gap-3 sm:grid-cols-2">
             {(
               [
@@ -90,8 +91,8 @@ export function TeamShape({
                 key={id}
                 htmlFor={`team-corners-${id}`}
                 className={cn(
-                  'flex min-h-11 cursor-pointer items-start gap-3 rounded-[2px] border p-3',
-                  corners === id ? 'border-ink bg-news-light' : 'border-line bg-white',
+                  'flex min-h-11 cursor-pointer items-start gap-3 rounded-xl bg-white p-3 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink',
+                  corners === id ? 'ring-2 ring-ink' : 'ring-1 ring-line',
                 )}
               >
                 <RadioGroupItem id={`team-corners-${id}`} value={id} className="mt-1" />
