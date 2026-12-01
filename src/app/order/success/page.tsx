@@ -7,7 +7,7 @@ import { CircleCheck, MessageCircle } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { Button } from '@/components/ui/button';
-import { MarkerCircle, ScrapHeadline, Tape, btnCls, ctaCls } from '@/components/collage';
+import { Card, Headline, btnCls, ctaCls, typeCls } from '@/components/curves';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { SummaryCard } from '@/components/builder/SummaryCard';
 import { loadSuccess, type OrderOk } from '@/components/builder/logic';
@@ -38,21 +38,20 @@ export default function OrderSuccessPage() {
 
   return (
     <section className="mx-auto max-w-xl space-y-6 px-4 py-10">
-      <div className="paper-card relative p-6 text-center">
-        <Tape strip="orange" className="absolute -top-3 start-8 -rotate-6" />
-        <CircleCheck className="mx-auto size-14 text-brand" aria-hidden />
-        <ScrapHeadline as="h1" text={builder.success.title} size="lg" animate className="mt-3" />
-        <p className="mt-5 text-sm text-ink-muted">{builder.success.subtitle}</p>
-        <p className="mt-3 font-lalezar text-[34px] font-normal leading-tight tracking-wide">
-          <MarkerCircle>
-            <Ltr>{res.displayNo}</Ltr>
-          </MarkerCircle>
+      <Card className="text-center">
+        <CircleCheck className="mx-auto size-14 text-success" aria-hidden />
+        <Headline as="h1" size="h1" className="mt-4">
+          {builder.success.title}
+        </Headline>
+        <p className={cn(typeCls.small, 'mt-4')}>{builder.success.subtitle}</p>
+        <p className="mt-2 text-[34px] font-bold leading-tight tracking-wide text-ink">
+          <Ltr>{res.displayNo}</Ltr>
         </p>
-        <p className="mt-4 text-ink-muted">{builder.success.body}</p>
-      </div>
+        <p className={cn(typeCls.lead, 'mt-4')}>{builder.success.body}</p>
+      </Card>
 
       {waRequired && (
-        <p role="alert" className="rounded-[2px] border-2 border-brand bg-brand-tint p-4 text-sm font-medium text-brand-ink">
+        <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm font-medium text-brand-ink">
           {builder.success.whatsappRequired}
         </p>
       )}
@@ -66,8 +65,8 @@ export default function OrderSuccessPage() {
           if (!open) markOrderNoteSeen(res.displayNo);
         }}
       >
-        <DialogContent dir="rtl" showCloseButton={false}>
-          <DialogTitle className="text-lg font-bold text-ink">{builder.success.title}</DialogTitle>
+        <DialogContent dir="rtl" showCloseButton={false} className="squircle rounded-2xl p-6 shadow-raised ring-0">
+          <DialogTitle className={cn(typeCls.h3, 'text-ink')}>{builder.success.title}</DialogTitle>
           <DialogDescription className="text-base leading-relaxed text-ink">{builder.success.checkNote}</DialogDescription>
           <DialogClose render={<Button type="button" className={cn(ctaCls('md'), 'w-full')} />}>
             {builder.success.checkNoteClose}
@@ -82,7 +81,7 @@ export default function OrderSuccessPage() {
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
-              'inline-flex items-center justify-center gap-2 rounded-[2px] bg-[#25d366] font-bold text-[#052e16] transition-colors hover:bg-[#20bd5a] focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+              'inline-flex items-center justify-center gap-2 rounded-pill bg-[#25d366] px-6 font-semibold text-[#052e16] transition-colors hover:bg-[#20bd5a] focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
               waRequired ? 'min-h-14 text-lg' : 'min-h-12 text-base',
             )}
           >
