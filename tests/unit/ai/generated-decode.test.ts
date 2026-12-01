@@ -23,7 +23,10 @@ describe('custom AI PNG against the site decode', () => {
     const out = await normaliseGenerated(await modelCustomPng(64, 64, subject), 'custom');
     const { data, width, height } = await rgba(out.png);
     expect(hasAnyAlpha(data, width, height)).toBe(true);
-    expect(alphaBoundingBox(data, width, height, ALPHA_THRESHOLD)).toEqual(subject);
+    // generation crops the canvas to the subject plus 2 px of transparency on every side (src/lib/ai/fit.ts)
+    expect([out.pxWidth, out.pxHeight]).toEqual([subject.width + 4, subject.height + 4]);
+    expect([width, height]).toEqual([out.pxWidth, out.pxHeight]);
+    expect(alphaBoundingBox(data, width, height, ALPHA_THRESHOLD)).toEqual({ left: 2, top: 2, width: subject.width, height: subject.height });
     expect(await customArtworkUsable(out.png)).toBe(true);
 
     const order = await normaliseArtwork(out.png, {
