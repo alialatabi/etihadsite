@@ -19,7 +19,8 @@ export function Header({ settings }: { settings: ShopSettings }) {
           className="flex min-h-11 min-w-11 shrink items-center justify-center gap-1.5 rounded-md focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:gap-3"
         >
           <BrandMark size={36} priority className="size-8 shrink-0 sm:size-9" />
-          <span className="min-w-0 truncate text-[14px] font-bold leading-none text-ink min-[375px]:text-[15px] sm:text-xl">{settings.shopName}</span>
+          {/* Under 375px the name would be cut to a stub: the mark alone shows, the link keeps its aria-label. */}
+          <span className="hidden min-w-0 truncate text-[15px] font-bold leading-none text-ink min-[375px]:inline sm:text-xl">{settings.shopName}</span>
         </Link>
 
         <nav aria-label={pages.shell.menuLabel} className="flex items-center gap-1 sm:gap-3">
