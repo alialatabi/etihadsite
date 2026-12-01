@@ -244,7 +244,7 @@ export default async function HowItWorksPage() {
                   <>
                     <PriceTag>
                       <Ltr>{formatIqd(pricing.materials[m].pricePerSheetIqd)}</Ltr>
-                    </PriceTag>
+                    </PriceTag>{' '}
                     <span>
                       {common.units.iqd} {t.perSheet}
                     </span>
@@ -272,8 +272,8 @@ export default async function HowItWorksPage() {
                   <th scope="row" className="px-6 py-3 text-start font-medium">
                     {r.to === null ? fillLtr(t.rangeFrom, { from: r.from }) : fillLtr(t.rangeTo, { from: r.from, to: r.to })}
                   </th>
-                  <td className="px-6 py-3 font-bold">
-                    {r.percent === 0 ? t.noDiscount : <Chip tone="lime">{fillLtr(t.percentOff, { percent: r.percent })}</Chip>}
+                  <td className="px-6 py-3 font-bold text-ink">
+                    {r.percent === 0 ? t.noDiscount : fillLtr(t.percentOff, { percent: r.percent })}
                   </td>
                 </tr>
               ))}

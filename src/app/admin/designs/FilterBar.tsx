@@ -13,6 +13,9 @@ const CONTROL = cn(
   field.input,
   'w-full min-w-0 border text-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
 );
+// Chromium's calendar button inside a date input is its own Tab stop: give it the same ink outline.
+const PICKER_FOCUS =
+  '[&::-webkit-calendar-picker-indicator]:focus-visible:outline-solid [&::-webkit-calendar-picker-indicator]:focus-visible:outline-[3px] [&::-webkit-calendar-picker-indicator]:focus-visible:outline-ink';
 const LABEL = field.label;
 
 export interface StaffOption {
@@ -93,11 +96,11 @@ export function FilterBar({ values, staff }: { values: DesignFilters['echo']; st
           <div className="grid grid-cols-2 gap-3">
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className={LABEL}>{f.from}</span>
-              <input type="date" name="from" defaultValue={values.from} dir="ltr" className={cn(CONTROL, 'px-2')} />
+              <input type="date" name="from" defaultValue={values.from} dir="ltr" className={cn(CONTROL, 'px-2', PICKER_FOCUS)} />
             </label>
             <label className="flex min-w-0 flex-col gap-1.5">
               <span className={LABEL}>{f.to}</span>
-              <input type="date" name="to" defaultValue={values.to} dir="ltr" className={cn(CONTROL, 'px-2')} />
+              <input type="date" name="to" defaultValue={values.to} dir="ltr" className={cn(CONTROL, 'px-2', PICKER_FOCUS)} />
             </label>
           </div>
         </div>

@@ -29,7 +29,7 @@ export function Stepper({ b }: { b: BuilderApi }) {
                 )}
               >
                 <StepNumber size="sm" n={i + 1} tone={current ? 'ink' : done ? 'done' : 'white'} />
-                <span className="text-center leading-tight text-balance sm:text-start">{builder.steps[id]}</span>
+                <span className="text-center leading-tight text-balance sm:text-start md:whitespace-nowrap">{builder.steps[id]}</span>
               </button>
               {i < STEPS.length - 1 && <span aria-hidden className="hidden h-px w-3 shrink-0 bg-line sm:block" />}
             </li>

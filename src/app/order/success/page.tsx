@@ -44,7 +44,7 @@ export default function OrderSuccessPage() {
           {builder.success.title}
         </Headline>
         <p className={cn(typeCls.small, 'mt-4')}>{builder.success.subtitle}</p>
-        <p className="mt-2 text-[34px] font-bold leading-tight tracking-wide text-ink">
+        <p className="mt-2 whitespace-nowrap text-[28px] font-bold leading-tight text-ink sm:text-[34px]">
           <Ltr>{res.displayNo}</Ltr>
         </p>
         <p className={cn(typeCls.lead, 'mt-4')}>{builder.success.body}</p>

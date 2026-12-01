@@ -84,7 +84,7 @@ export default async function StaffAccountsPage({ searchParams }: { searchParams
 
       <p className="flex flex-wrap items-center gap-x-2 text-[16px] text-ink">
         <span className="font-semibold">{s.link}</span>
-        <Link href="/team/login" className="break-all font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink">
+        <Link href="/team/login" className="inline-flex min-h-11 items-center break-all font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink">
           <Ltr>{loginUrl}</Ltr>
         </Link>
       </p>

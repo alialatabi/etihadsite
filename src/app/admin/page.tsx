@@ -124,7 +124,7 @@ export default async function OrdersPage() {
                         </a>
                       </div>
                     </TableCell>
-                    <TableCell className={cn(tableCls.cell, "px-3")}>
+                    <TableCell className={cn(tableCls.cell, "max-w-[200px] whitespace-normal px-3")}>
                       {shapeLabel(o.spec.shape, o.spec.corners)} ·{" "}
                       {o.designs ? (
                         <>

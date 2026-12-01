@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { CloudUpload, FileDown, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { ACCEPTED_EXTENSIONS } from '@/config/defaults';
 import { builder, common, staff } from '@/content/ar';
-import { Card, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { Card, cardCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { uploadLimitMb } from '@/lib/upload-limit';
@@ -100,9 +100,10 @@ export function StaffReceipts({ quality }: { quality: QualitySettings }) {
           pick(e.dataTransfer.files);
         }}
         className={cn(
-          'squircle flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center outline-none transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+          cardCls('white', 'md'),
+          'flex w-full flex-col items-center justify-center gap-2 text-center outline-none transition-[box-shadow] hover:shadow-raised focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
           n === 0 ? 'min-h-44' : 'min-h-28',
-          dragging ? 'border-ink bg-ground' : 'border-input bg-white hover:bg-ground',
+          dragging ? 'ring-2 ring-ink' : 'ring-1 ring-line',
         )}
       >
         <CloudUpload className="size-9 text-ink" aria-hidden />

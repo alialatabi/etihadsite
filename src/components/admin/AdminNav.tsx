@@ -60,6 +60,7 @@ export function AdminNav({ designAlerts = 0, className }: { designAlerts?: numbe
               <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
+                onFocus={(e) => e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })}
                 className={
                   'relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-pill px-4 text-[15px] transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink ' +
                   (active ? 'bg-ink font-semibold text-white' : 'font-medium text-ink-soft hover:bg-ground')

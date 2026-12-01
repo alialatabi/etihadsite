@@ -233,7 +233,7 @@ function UploadDesign({ b }: { b: BuilderApi }) {
               setCapNotice(false);
               b.setMulti(ev.target.checked);
             }}
-            className="mt-0.5 size-5 shrink-0 accent-ink"
+            className="mt-0.5 size-5 shrink-0 accent-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <div className="space-y-1">
             <Label htmlFor="multi-designs" className="font-normal leading-relaxed">

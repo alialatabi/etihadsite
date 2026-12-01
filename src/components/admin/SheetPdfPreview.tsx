@@ -162,7 +162,7 @@ export function SheetPdfPreview({
         <div
           className={cn(
             'absolute inset-0 flex items-center justify-center p-2 text-center font-sans text-ink-muted',
-            small ? 'text-[10px] leading-tight' : 'text-sm',
+            small ? 'text-sm leading-tight' : 'text-sm',
             state === 'loading' && 'animate-pulse bg-ground',
           )}
         >

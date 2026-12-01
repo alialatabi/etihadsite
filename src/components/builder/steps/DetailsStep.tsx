@@ -50,7 +50,7 @@ export function DetailsStep({
 
   return (
     <div className="space-y-6">
-      {b.summary && <SummaryCard summary={b.summary} />}
+      {b.summary && <SummaryCard summary={b.summary} tone="muted" />}
 
       <form
         noValidate
@@ -135,7 +135,7 @@ export function DetailsStep({
             checked={b.marketingOptIn}
             onChange={(ev) => b.setMarketingOptIn(ev.target.checked)}
             disabled={busy}
-            className="mt-0.5 size-5 shrink-0 accent-ink"
+            className="mt-0.5 size-5 shrink-0 accent-ink focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
           <Label htmlFor="cust-marketing" className="font-normal leading-relaxed text-ink">
             {builder.details.marketingOptIn}

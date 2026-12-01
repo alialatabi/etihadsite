@@ -148,7 +148,7 @@ export function TableFrame({ children, label, className }: { children: ReactNode
   return (
     <div
       className={cx(
-        'overflow-x-auto rounded-xl bg-white shadow-card focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+        'overflow-x-auto rounded-xl bg-white shadow-card [&_[data-slot=table-container]]:overflow-visible focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
         className,
       )}
       {...(label ? { role: 'region', 'aria-label': label, tabIndex: 0 } : {})}

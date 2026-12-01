@@ -279,11 +279,11 @@ function TeamSession({
                     type="button"
                     variant="outline"
                     aria-describedby="team-refs-caption"
-                    className={cn(btnCls('outline'), 'h-20 min-w-20 flex-col gap-1 px-3')}
+                    className="h-20 min-w-20 flex-col gap-1 rounded-xl border-0 bg-white px-3 text-ink ring-1 ring-line hover:bg-ground hover:text-ink focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
                     onClick={() => refInput.current?.click()}
                   >
                     <ImagePlus className="size-6" aria-hidden />
-                    <span className="text-xs">{builder.ai.addRef}</span>
+                    <span className="text-sm">{builder.ai.addRef}</span>
                   </Button>
                 )}
               </div>

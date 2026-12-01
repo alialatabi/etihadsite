@@ -10,7 +10,7 @@ export default function NotFound() {
     <Card
       as="section"
       size="lg"
-      className="mx-4 my-12 flex flex-col items-center py-14 text-center sm:mx-auto sm:my-20 sm:max-w-xl sm:py-20"
+      className="mx-4 my-12 flex flex-col items-center py-14 text-center sm:mx-auto sm:my-20 sm:max-w-xl sm:py-20 md:py-20"
     >
       <p className="text-7xl font-bold leading-none text-ink sm:text-8xl">
         <Ltr>{t.code}</Ltr>

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, Pill, TableFrame, field, segment, segmentTrack, tableCls } from '@/components/admin/kit';
 import { cardCls } from '@/components/curves';
+import { cn } from '@/lib/utils';
 import { Ltr } from '@/components/Ltr';
 import { Money } from '@/components/Money';
 import { admin } from '@/content/ar';
@@ -89,7 +90,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
             </option>
           ))}
         </select>
-        <div className={segmentTrack}>
+        <div className={cn(segmentTrack, 'self-start')}>
           <button type="button" aria-pressed={offersOnly} onClick={() => setOffersOnly((v) => !v)} className={segment(offersOnly)}>
             {C.marketingFilter}
           </button>

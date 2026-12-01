@@ -154,6 +154,8 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
   const aiPending =
     b.mode === 'ai' &&
     ((b.stepId === 'shape' && !b.design) || (b.stepId === 'design' && showViewResult(ai.phase, ai.result !== undefined)));
+  const showBack = b.step > 0 && !aiBusy(ai.phase, false);
+  const hasNav = showBack || (!isLast && !aiPending);
   const title = b.stepId === 'design' && b.mode === 'ai' ? builder.steps.design : TITLES[b.stepId];
   const showStrip = b.stepId === 'size' || b.stepId === 'quantity';
   const inquiry = whatsappHref(settings.whatsapp);
@@ -178,10 +180,10 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
             {b.stepId === 'quantity' && <QuantityStep b={b} />}
             {b.stepId === 'details' && <DetailsStep b={b} submit={sub.state} onSubmit={handleSubmit} />}
 
-            <div className="mt-8 border-t border-line" aria-hidden />
-            <div ref={navRowRef} className="mt-6 flex items-center justify-between gap-3">
+            <div className={cn('mt-8 border-t border-line', !hasNav && 'hidden')} aria-hidden />
+            <div ref={navRowRef} className={cn('mt-6 flex items-center justify-between gap-3', !hasNav && 'hidden')}>
               {/* While a try runs (counted and paid) the page stays on the progress: no Back. */}
-              {b.step > 0 && !aiBusy(ai.phase, false) ? (
+              {showBack ? (
                 <Button type="button" variant="outline" className={btnCls('outline')} onClick={b.back}>
                   <ArrowRight className="size-5" aria-hidden />
                   {common.actions.back}
@@ -194,7 +196,7 @@ export function Builder({ settings, aiReady = true }: { settings: ShopSettings; 
                   type="button"
                   disabled={!b.stepOk[b.stepId]}
                   onClick={b.next}
-                  className={b.stepId === 'shape' && !ai.off ? btnCls('ink') : ctaCls('md')}
+                  className={ctaCls('md')}
                 >
                   {common.actions.next}
                   <ArrowLeft className="size-5" aria-hidden />

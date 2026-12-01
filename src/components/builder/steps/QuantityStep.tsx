@@ -166,11 +166,15 @@ function DiscountLadder({ b }: { b: BuilderApi }) {
               key={t.minSheets}
               aria-current={on ? 'true' : undefined}
               className={cn(
-                'relative flex flex-col items-center gap-0.5 rounded-xl px-2 py-3 text-center transition-colors',
+                'relative flex flex-col items-center gap-0.5 rounded-xl px-2 pb-3 pt-7 text-center transition-colors',
                 on ? 'bg-white text-ink shadow-card ring-2 ring-ink' : passed ? 'bg-white text-ink ring-1 ring-line' : 'text-ink-muted ring-1 ring-line',
               )}
             >
-              {on && <Check className="absolute end-1.5 top-1.5 size-4" aria-hidden />}
+              {on && (
+                <span aria-hidden className="absolute end-2 top-2 flex size-5 items-center justify-center rounded-[50%] bg-ink text-white">
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
+              )}
               <span className="text-2xl font-bold leading-none">
                 <Ltr>{t.percent}%</Ltr>
               </span>

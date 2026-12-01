@@ -79,7 +79,7 @@ function SpacingField({
   const id = `receipt-sp-${field}-${card.id}`;
   const invalid = view.invalidSpacing.includes(field);
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       <Label htmlFor={id} className={fieldCls.label}>
         {label}
       </Label>

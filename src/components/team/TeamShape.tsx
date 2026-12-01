@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { Circle, Shapes, Square } from 'lucide-react';
 import { builder, team } from '@/content/ar';
-import { cardCls, choiceCls, fieldCls } from '@/components/curves';
+import { choiceCls, fieldCls } from '@/components/curves';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/utils';
 import type { Corners, Shape } from '@/lib/types';
@@ -40,7 +40,7 @@ export function TeamShape({
     buttons.current[to]?.focus();
   };
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div role="radiogroup" aria-label={team.shape} onKeyDown={onKeyDown} className="grid gap-3 sm:grid-cols-3">
         {OPTIONS.map(({ id, Icon, label, hint }, i) => {
           const selected = shape === id;
@@ -78,9 +78,9 @@ export function TeamShape({
       </div>
 
       {shape === 'rect' && (
-        <fieldset className={cardCls('muted', 'sm')}>
-          <legend className={cn(fieldCls.label, 'px-1')}>{builder.shape.corners}</legend>
-          <RadioGroup value={corners} onValueChange={(v) => onCorners(v as Corners)} className="mt-1 gap-3 sm:grid-cols-2">
+        <fieldset className="min-w-0 border-0 p-0">
+          <legend className={cn(fieldCls.label, 'mb-2')}>{builder.shape.corners}</legend>
+          <RadioGroup value={corners} onValueChange={(v) => onCorners(v as Corners)} className="mt-1 gap-3 rounded-xl bg-ground p-4 sm:grid-cols-2">
             {(
               [
                 ['rounded', builder.shape.rounded, builder.shape.roundedHint],

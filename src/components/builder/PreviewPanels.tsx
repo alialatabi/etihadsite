@@ -166,7 +166,7 @@ export function MobilePreview({ b }: { b: BuilderApi }) {
         aria-hidden={cardVisible}
         tabIndex={cardVisible ? -1 : 0}
         className={cn(
-          'squircle fixed start-0 end-0 top-[var(--header-h)] z-30 flex min-h-[124px] w-full items-center gap-4 rounded-b-2xl bg-white px-4 py-2 text-start text-ink shadow-card transition-transform duration-200 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none lg:hidden',
+          'squircle fixed start-0 end-0 top-[var(--header-h)] z-30 flex min-h-[124px] w-full items-center gap-4 rounded-b-2xl bg-white px-4 py-2 text-start text-ink shadow-card transition-transform duration-200 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-[-3px] focus-visible:outline-ink motion-reduce:transition-none lg:hidden',
           cardVisible ? 'pointer-events-none -translate-y-[calc(100%+var(--header-h))]' : 'translate-y-0',
         )}
       >

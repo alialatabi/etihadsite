@@ -21,9 +21,18 @@ function TotalAmount({ children }: { children: React.ReactNode }) {
 }
 
 /** Read-only order summary; also used on the success page. */
-export function SummaryCard({ summary, title = builder.summary.title }: { summary: SummaryData; title?: string }) {
+export function SummaryCard({
+  summary,
+  title = builder.summary.title,
+  tone = 'white',
+}: {
+  summary: SummaryData;
+  title?: string;
+  /** `muted` when the card sits inside another white card (the details step). */
+  tone?: 'white' | 'muted';
+}) {
   return (
-    <Card as="section" size="sm">
+    <Card as="section" size="sm" tone={tone}>
       <h3 className={`${typeCls.h3} mb-2`}>{title}</h3>
       <dl className="divide-y divide-line">
         <Row label={builder.summary.shape}>{safeShapeLabel(summary.shape, summary.corners)}</Row>

@@ -156,7 +156,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
                 type="button"
                 disabled={ai.block !== null}
                 onClick={() => void ai.review()}
-                className={cn(ctaCls('md'), 'w-full sm:w-auto')}
+                className={cn(b.mode === 'ai' && !b.design ? ctaCls('md') : btnCls('ink'), 'w-full sm:w-auto')}
               >
                 {ai.briefing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Sparkles className="size-5" aria-hidden />}
                 {builder.ai.generate}

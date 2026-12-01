@@ -30,7 +30,7 @@ function DesignImage({ src, custom, circle, protect = false }: { src: string; cu
     <Card tone="muted" size="lg" className="flex justify-center p-4 md:p-10">
       <ProtectedFrame
         enabled={protect}
-        className={cn('squircle mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-2xl bg-white p-4 shadow-raised', custom && CHECKER)}
+        className={cn('squircle mx-auto flex aspect-square w-full max-w-sm items-center justify-center overflow-hidden rounded-md bg-white p-4 shadow-raised md:rounded-xl', custom && CHECKER)}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
         <img
@@ -164,7 +164,7 @@ function AiResultBody({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
         <PrintedText lines={ai.result.lines} />
         <TextWarningNote warning={textWarn} />
         {dpi === 'warn' && (
-          <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+          <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
             {builder.size.dpiWarn}
           </p>
         )}

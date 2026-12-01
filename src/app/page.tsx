@@ -46,7 +46,7 @@ export default async function HomePage() {
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
                   <StepNumber n={i + 1} tone={goal ? 'white' : 'ink'} size="md" />
-                  <span className={cn(typeCls.h3, goal ? 'text-dark-text' : 'text-ink')}>{label}</span>
+                  <span className={cn('text-base font-bold leading-snug sm:text-lg md:text-xl', goal ? 'text-dark-text' : 'text-ink')}>{label}</span>
                 </a>
               </li>
             );

@@ -12,7 +12,7 @@ import type { TextWarning } from './ai-logic';
 export function TextWarningNote({ warning }: { warning: TextWarning }) {
   if (!warning) return null;
   return (
-    <p role="status" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
+    <p role="status" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-ink">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         {warning.kind === 'enlarge'
