@@ -135,7 +135,7 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
           // Prefill with what is in effect today (fallbacks applied), not with the raw stored keys.
           const now = resolveShapeSpacing(settings.layout, shape);
           return (
-            <fieldset key={shape} className="grid gap-3 rounded-xl bg-ground p-4 md:grid-cols-3">
+            <fieldset key={shape} className="grid gap-3 rounded-xl border border-line bg-ground p-4 md:grid-cols-3">
               <legend className="px-1 text-[16px] font-bold text-ink">{s.shapeHeading[shape]}</legend>
               <Field name={margin.name} label={s.margin} defaultValue={String(umToMm(now.marginUm))} type="number" dir="ltr" />
               <Field name={gapX.name} label={s.gapX} defaultValue={String(umToMm(now.gapXUm))} type="number" dir="ltr" />

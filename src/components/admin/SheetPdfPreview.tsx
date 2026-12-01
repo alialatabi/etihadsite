@@ -149,7 +149,7 @@ export function SheetPdfPreview({
       style={{ aspectRatio: `${SHEET_ASPECT.width} / ${SHEET_ASPECT.height}` }}
       className={cn(
         'relative w-full overflow-hidden bg-white',
-        small ? 'max-w-24 rounded-md shadow-card' : 'mx-auto max-w-[720px] rounded-xl shadow-raised',
+        small ? 'max-w-24 rounded-sm shadow-card' : 'mx-auto max-w-[720px] rounded-sm shadow-raised',
         className,
       )}
     >

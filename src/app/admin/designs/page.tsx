@@ -155,7 +155,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
         <Panel title={d.alerts} bodyClassName="!p-0 pt-3">
           <ul className="divide-y divide-line">
             {summary.alerts.map((a) => (
-              <li key={`${a.ipKey}-${a.day}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+              <li key={`${a.ipKey}-${a.day}`} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
                 <Ltr className="text-[16px] font-bold text-ink">{a.ip}</Ltr>
                 <Pill tone="warn">
                   <Ltr>{a.count}</Ltr> {count(a.count, common.plural.design)}
@@ -183,7 +183,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
         <Panel title={d.blocked} bodyClassName="!p-0 pt-3">
           <ul className="divide-y divide-line">
             {blocks.map((b) => (
-              <li key={b.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
+              <li key={b.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
                 <Ltr className="text-[16px] font-bold text-ink">{b.ip}</Ltr>
                 <span className="text-[14px] font-medium text-ink-muted">{formatBaghdad(b.createdAt)}</span>
                 <div className="ms-auto flex flex-wrap items-center gap-2">
