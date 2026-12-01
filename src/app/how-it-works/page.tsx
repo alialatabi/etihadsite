@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { common, fill, pages } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { CtaLink } from '@/components/shell/CtaLink';
-import { ScrapHeadline, SectionTitle, StepNumber, Tape } from '@/components/collage';
+import { Card, Chip, Headline, PriceTag, SectionTitle, StepNumber, cardCls, typeCls } from '@/components/curves';
 import { getSettings } from '@/lib/settings';
 import { SHAPE_KEYS, resolveShapeSpacing, type ShapeKey, type ShapeSpacing } from '@/lib/layout/spacing';
 import { count, countLabel } from '@/lib/plural';
@@ -26,12 +26,12 @@ export const metadata: Metadata = {
   alternates: { canonical: '/how-it-works' },
 };
 
-/** The section title scrap + intro paragraph that open a section. */
+/** The centred section title + intro paragraph that open a section. */
 function SectionIntro({ title, intro }: { title: string; intro: string }) {
   return (
-    <div>
-      <SectionTitle>{title}</SectionTitle>
-      <p className="mt-4 text-ink-muted">{intro}</p>
+    <div className="mx-auto max-w-2xl text-center">
+      <SectionTitle align="center">{title}</SectionTitle>
+      <p className={cn(typeCls.lead, 'mt-4')}>{intro}</p>
     </div>
   );
 }
@@ -39,7 +39,7 @@ function SectionIntro({ title, intro }: { title: string; intro: string }) {
 /** One row of the A4 spec list. */
 function SpecRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 px-5 py-4">
+    <div className="flex items-center justify-between gap-4 px-6 py-4">
       <dt className="text-ink-muted">{label}</dt>
       <dd className="font-bold">{children}</dd>
     </div>
@@ -49,10 +49,10 @@ function SpecRow({ label, children }: { label: string; children: ReactNode }) {
 /** One card of the shape-rules grid. */
 function RuleCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="paper-card p-5">
-      <h3 className="font-bold text-ink">{title}</h3>
+    <Card size="sm">
+      <h3 className={typeCls.h3}>{title}</h3>
       <p className="mt-2 leading-7 text-ink-muted">{children}</p>
-    </div>
+    </Card>
   );
 }
 
@@ -97,22 +97,18 @@ export default async function HowItWorksPage() {
   return (
     <div>
       {/* Hero */}
-      <section className="relative isolate mx-auto max-w-6xl overflow-x-clip px-4 py-10 md:grid md:grid-cols-[1.2fr_1fr] md:items-center md:gap-8 md:py-14">
-        <div aria-hidden className="pointer-events-none absolute -z-10 top-4 start-1/2 hidden h-32 w-64 md:block">
-          <div className="news-lines torn4 absolute inset-0 bg-news rotate-3" />
-        </div>
-        <div>
-          <Tape>{common.nav.howItWorks}</Tape>
-          <ScrapHeadline as="h1" text={t.hero} size="xl" animate className="mt-5" />
-          <p className="mt-6 max-w-xl leading-8 text-ink-soft md:text-lg">{t.heroSub}</p>
-          <CtaLink href="/#builder" className="mt-8">
-            {t.cta}
-          </CtaLink>
-        </div>
+      <section className="mx-auto flex max-w-6xl flex-col items-center px-4 py-12 text-center sm:px-6 md:py-20">
+        <Chip className="bg-white">{common.nav.howItWorks}</Chip>
+        <Headline as="h1" size="display" className="mt-6">
+          {t.hero}
+        </Headline>
+        <p className={cn(typeCls.lead, 'mt-6 max-w-xl')}>{t.heroSub}</p>
+        <CtaLink href="/#builder" className="mt-8">
+          {t.cta}
+        </CtaLink>
         {sheet ? (
-          <div className="mx-auto mt-10 w-full max-w-[16rem] md:mt-0 md:max-w-xs">
-            <div className="paper-card relative -rotate-2 p-3">
-              <span aria-hidden className="tape-strip pointer-events-none absolute -top-3 start-6 h-6 w-20 -rotate-6" />
+          <div className="mt-12 w-full max-w-[16rem] md:max-w-xs">
+            <div className="squircle relative rounded-2xl bg-white p-4 shadow-raised">
               <SheetIllustration layout={sheet} label={sheetLabel} className="h-auto w-full" />
             </div>
           </div>
@@ -120,70 +116,66 @@ export default async function HowItWorksPage() {
       </section>
 
       {/* Steps */}
-      <section className="mx-auto max-w-6xl px-4 py-12">
-        <SectionTitle>{t.stepsTitle}</SectionTitle>
-        <ol className="mt-8 grid gap-5 md:grid-cols-3">
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-20">
+        <SectionTitle align="center">{t.stepsTitle}</SectionTitle>
+        <ol className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
           {t.steps.map((s, i) => (
-            <li key={s.title} className={cn('paper-card p-5', i % 2 === 1 ? 'grid-paper md:rotate-1' : 'md:-rotate-1')}>
-              <StepNumber n={i + 1} tone={i % 2 ? 'navy' : 'red'} size="md" />
-              <h3 className="mt-4 text-lg font-bold text-ink">{s.title}</h3>
+            <Card as="li" key={s.title}>
+              <StepNumber n={i + 1} tone="ink" size="md" />
+              <h3 className={cn(typeCls.h3, 'mt-4')}>{s.title}</h3>
               <p className="mt-2 leading-7 text-ink-muted">{s.body}</p>
-            </li>
+            </Card>
           ))}
         </ol>
       </section>
 
-      <div className="dashed-divider mx-auto max-w-6xl" aria-hidden />
-
       {/* A4 spec + illustration */}
-      <section className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-2">
-        <div>
-          <SectionIntro title={t.specTitle} intro={t.specIntro} />
-          <dl className="paper-card mt-6 divide-y divide-dashed divide-line">
-            <SpecRow label={t.spec.size}>
-              <Ltr>
-                {pageW} × {pageH}
-              </Ltr>{' '}
-              {common.units.cm}
-              <span className="ms-2 text-sm font-normal text-ink-muted">
-                (<Ltr>{common.units.a4}</Ltr>)
-              </span>
-            </SpecRow>
-            <SpecRow label={t.spec.margin}>
-              <Ltr>{marginText}</Ltr> {common.units.mm}
-            </SpecRow>
-            <SpecRow label={t.spec.usable}>
-              <Ltr>
-                {usableW} × {usableH}
-              </Ltr>{' '}
-              {common.units.cm}
-            </SpecRow>
-          </dl>
-          <p className="mt-3 text-sm leading-7 text-ink-muted">{t.specNote}</p>
-          {sheet?.marks && <p className="mt-1 text-sm leading-7 text-ink-muted">{common.marksHint}</p>}
-        </div>
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-20">
+        <SectionIntro title={t.specTitle} intro={t.specIntro} />
+        <div className="mt-8 grid gap-8 md:grid-cols-2 md:items-center">
+          <div>
+            <dl className={cn(cardCls('white', 'sm'), 'divide-y divide-line p-0 md:p-0')}>
+              <SpecRow label={t.spec.size}>
+                <Ltr>
+                  {pageW} × {pageH}
+                </Ltr>{' '}
+                {common.units.cm}
+                <span className="ms-2 text-sm font-normal text-ink-muted">
+                  (<Ltr>{common.units.a4}</Ltr>)
+                </span>
+              </SpecRow>
+              <SpecRow label={t.spec.margin}>
+                <Ltr>{marginText}</Ltr> {common.units.mm}
+              </SpecRow>
+              <SpecRow label={t.spec.usable}>
+                <Ltr>
+                  {usableW} × {usableH}
+                </Ltr>{' '}
+                {common.units.cm}
+              </SpecRow>
+            </dl>
+            <p className="mt-4 text-sm leading-7 text-ink-muted">{t.specNote}</p>
+            {sheet?.marks && <p className="mt-1 text-sm leading-7 text-ink-muted">{common.marksHint}</p>}
+          </div>
 
-        {sheet ? (
-          <figure className="paper-card grid-paper p-5">
-            <SheetIllustration
-              layout={sheet}
-              label={sheetLabel}
-              className="mx-auto h-auto w-full max-w-[14rem]"
-            />
-            <figcaption className="mt-4 text-center text-sm text-ink-muted">
-              <span className="font-medium text-ink">{t.illustrationTitle}</span>
-              <br />
-              {fillLtr(t.illustrationCaption, { size: umToCm(sheet.cell.widthUm), n: sheet.countPerSheet })}
-            </figcaption>
-          </figure>
-        ) : null}
+          {sheet ? (
+            <figure className="squircle relative rounded-2xl bg-white p-6 shadow-raised md:p-8">
+              <SheetIllustration layout={sheet} label={sheetLabel} className="mx-auto h-auto w-full max-w-[14rem]" />
+              <figcaption className="mt-4 text-center text-sm text-ink-muted">
+                <span className="font-medium text-ink">{t.illustrationTitle}</span>
+                <br />
+                {fillLtr(t.illustrationCaption, { size: umToCm(sheet.cell.widthUm), n: sheet.countPerSheet })}
+              </figcaption>
+            </figure>
+          ) : null}
+        </div>
       </section>
 
       {/* Shape rules */}
-      <section className="bg-news">
-        <div className="mx-auto max-w-6xl px-4 py-12">
+      <section>
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 md:py-20">
           <SectionIntro title={t.rulesTitle} intro={t.rulesIntro} />
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
             <RuleCard title={t.rules.circle.title}>{columnsAndRows(spacing.circle)}</RuleCard>
             <RuleCard title={t.rules.rounded.title}>
               {spacing.rounded.gapXUm === spacing.rounded.gapYUm
@@ -210,16 +202,16 @@ export default async function HowItWorksPage() {
       </section>
 
       {/* Live examples */}
-      <section className="mx-auto max-w-3xl px-4 py-12">
+      <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 md:py-20">
         <SectionIntro title={t.examplesTitle} intro={t.examplesIntro} />
-        <div className="paper-card mt-6 overflow-x-auto">
+        <div className="squircle mt-8 overflow-x-auto rounded-xl bg-white shadow-card">
           <table className="w-full text-start">
-            <thead className="bg-news text-sm text-ink-soft">
+            <thead className="bg-ground text-sm text-ink-soft">
               <tr>
-                <th scope="col" className="px-5 py-3 text-start font-medium">
+                <th scope="col" className="px-6 py-3 text-start font-semibold">
                   {t.examplesHeaders.sticker}
                 </th>
-                <th scope="col" className="px-5 py-3 text-start font-medium">
+                <th scope="col" className="px-6 py-3 text-start font-semibold">
                   {t.examplesHeaders.perSheet}
                 </th>
               </tr>
@@ -227,10 +219,10 @@ export default async function HowItWorksPage() {
             <tbody className="divide-y divide-line">
               {examples.map((e) => (
                 <tr key={e.key}>
-                  <th scope="row" className="px-5 py-4 text-start font-medium">
+                  <th scope="row" className="px-6 py-4 text-start font-medium">
                     {exampleLabel(e)}
                   </th>
-                  <td className="px-5 py-4 font-bold">
+                  <td className="px-6 py-4 font-bold">
                     {e.count === null ? t.exampleUnavailable : fill(t.perSheetLabel, { count: countLabel(e.count, common.plural.sticker) })}
                   </td>
                 </tr>
@@ -241,29 +233,33 @@ export default async function HowItWorksPage() {
       </section>
 
       {/* Pricing */}
-      <section className="mx-auto max-w-6xl px-4 pb-12">
+      <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 md:pb-20">
         <SectionIntro title={t.pricingTitle} intro={t.pricingIntro} />
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 md:gap-6">
           {mats.map((m) => (
-            <li key={m} className="paper-card p-5">
-              <p className="text-xl font-bold text-ink">{common.materials[m]}</p>
-              <p className="mt-2 text-ink-muted">
+            <Card as="li" key={m} size="sm">
+              <p className={typeCls.h3}>{common.materials[m]}</p>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-ink-muted">
                 {settings.pricesPublished ? (
                   <>
-                    <Ltr className="font-lalezar text-xl font-normal text-ink">{formatIqd(pricing.materials[m].pricePerSheetIqd)}</Ltr>{' '}
-                    {common.units.iqd} {t.perSheet}
+                    <PriceTag>
+                      <Ltr>{formatIqd(pricing.materials[m].pricePerSheetIqd)}</Ltr>
+                    </PriceTag>
+                    <span>
+                      {common.units.iqd} {t.perSheet}
+                    </span>
                   </>
                 ) : (
                   t.priceUnset
                 )}
-              </p>
-            </li>
+              </div>
+            </Card>
           ))}
         </ul>
 
-        <div className="paper-card mt-6 overflow-x-auto sm:max-w-md">
+        <div className="squircle mt-6 overflow-x-auto rounded-xl bg-white shadow-card sm:max-w-md">
           <table className="w-full text-start">
-            <caption className="bg-news px-5 py-3 text-start text-sm font-medium text-ink-soft">{t.discountTitle}</caption>
+            <caption className="bg-ground px-6 py-3 text-start text-sm font-semibold text-ink-soft">{t.discountTitle}</caption>
             <thead className="sr-only">
               <tr>
                 <th scope="col">{t.discountHeaders.sheets}</th>
@@ -273,17 +269,11 @@ export default async function HowItWorksPage() {
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
                 <tr key={r.from}>
-                  <th scope="row" className="px-5 py-3 text-start font-medium">
+                  <th scope="row" className="px-6 py-3 text-start font-medium">
                     {r.to === null ? fillLtr(t.rangeFrom, { from: r.from }) : fillLtr(t.rangeTo, { from: r.from, to: r.to })}
                   </th>
-                  <td className="px-5 py-3 font-bold">
-                    {r.percent === 0 ? (
-                      t.noDiscount
-                    ) : (
-                      <span className="inline-block rounded-[2px] bg-discount px-3 py-0.5 text-discount-foreground">
-                        {fillLtr(t.percentOff, { percent: r.percent })}
-                      </span>
-                    )}
+                  <td className="px-6 py-3 font-bold">
+                    {r.percent === 0 ? t.noDiscount : <Chip tone="lime">{fillLtr(t.percentOff, { percent: r.percent })}</Chip>}
                   </td>
                 </tr>
               ))}
@@ -309,15 +299,14 @@ export default async function HowItWorksPage() {
       </section>
 
       {/* CTA */}
-      <section className="mx-auto max-w-6xl px-4 pb-4">
-        <div className="paper-card relative px-6 py-10 text-center md:py-14">
-          <span aria-hidden className="tape-strip pointer-events-none absolute -top-3 start-8 h-6 w-20 -rotate-6" />
-          <SectionTitle>{t.ctaTitle}</SectionTitle>
-          <p className="mx-auto mt-5 max-w-md text-ink-muted">{t.ctaBody}</p>
-          <CtaLink href="/#builder" className="mt-6">
+      <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 md:pb-20">
+        <Card size="lg" className="text-center">
+          <SectionTitle align="center">{t.ctaTitle}</SectionTitle>
+          <p className={cn(typeCls.lead, 'mx-auto mt-4 max-w-md')}>{t.ctaBody}</p>
+          <CtaLink href="/#builder" className="mt-8">
             {t.cta}
           </CtaLink>
-        </div>
+        </Card>
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 import { builder } from '@/content/ar';
 import { Builder } from '@/components/builder/Builder';
-import { StepNumber, StickerMark, Tape } from '@/components/collage';
+import { BrandMark, Chip, StepNumber, cardCls, typeCls } from '@/components/curves';
 import { fillLtr } from '@/components/fill-ltr';
 import { aiReady } from '@/lib/ai/ready';
 import { getSettings, toPublicSettings } from '@/lib/settings';
@@ -19,53 +19,41 @@ const flow = builder.hero.flow;
  */
 const TO_SHAPE = '#builder';
 
-/** Col-Story: three paper cards (the second on squared paper) and the goal on the one red scrap. */
-const CARD = ['paper-card -rotate-[1.5deg]', 'paper-card grid-paper rotate-[1.5deg]', 'paper-card -rotate-1', 'scrap scrap-red rotate-2 py-4'];
-const NUM = ['red', 'navy', 'red', 'navy'] as const;
+/** Three calm white cards and the goal as the one dark featured card. Leaf cards only, so the hover lift is safe. */
+const CARD_BASE =
+  'anim-rise flex h-full min-h-16 items-center gap-3 p-4 md:p-4 transition-[translate,box-shadow] motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-raised motion-reduce:hover:translate-y-0';
+const CARD_LIGHT = cn(cardCls('white', 'sm'), CARD_BASE);
+const CARD_GOAL = cn(cardCls('dark', 'sm'), CARD_BASE, 'shadow-raised');
 
 export default async function HomePage() {
   const settings = await getSettings();
   return (
     <>
-      <section className="relative isolate mx-auto max-w-6xl overflow-x-clip px-4 pb-4 pt-6 md:pt-10">
-        <div aria-hidden className="pointer-events-none absolute -z-10 top-0 end-4 hidden h-36 w-72 md:block">
-          <div className="news-lines torn4 absolute inset-0 bg-news -rotate-6" />
-          <span className="halftone absolute -bottom-6 start-6 size-24 rounded-[50%] opacity-40" />
-        </div>
-        <div className="flex items-center justify-between gap-4">
-          <Tape>{builder.hero.badge}</Tape>
-          <StickerMark size={64} tilt={8} className="hidden sm:block" />
-        </div>
+      <section className="mx-auto flex max-w-6xl flex-col items-center px-4 pb-6 pt-10 text-center sm:px-6 md:pt-16">
+        <BrandMark size={56} priority />
+        <Chip className="mt-4 bg-white">{builder.hero.badge}</Chip>
         {/* One accessible heading; the step cards below are a decorative copy. */}
         <h1 className="sr-only">{flow.join(' ← ')}</h1>
-        <ol aria-hidden className="mt-6 grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-4 md:gap-5">
-          {flow.map((label, i) => (
-            <li key={label}>
-              <a
-                href={TO_SHAPE}
-                tabIndex={-1}
-                className={cn(
-                  'anim-slap flex h-full min-h-16 items-center gap-3 px-3 py-3 transition-[rotate,translate] motion-reduce:transition-none hover:-translate-y-0.5 hover:rotate-0 md:px-4',
-                  CARD[i],
-                )}
-                style={{ animationDelay: `${i * 120}ms` }}
-              >
-                <StepNumber n={i + 1} tone={NUM[i]} size="md" />
-                <span
-                  className={
-                    i === 3
-                      ? 'font-lalezar text-xl font-normal leading-tight md:text-2xl'
-                      : 'text-base font-bold leading-snug text-ink md:text-lg'
-                  }
+        <ol aria-hidden className="mt-8 grid w-full grid-cols-2 gap-3 text-start md:grid-cols-4 md:gap-4">
+          {flow.map((label, i) => {
+            const goal = i === flow.length - 1;
+            return (
+              <li key={label}>
+                <a
+                  href={TO_SHAPE}
+                  tabIndex={-1}
+                  className={goal ? CARD_GOAL : CARD_LIGHT}
+                  style={{ animationDelay: `${i * 60}ms` }}
                 >
-                  {label}
-                </span>
-              </a>
-            </li>
-          ))}
+                  <StepNumber n={i + 1} tone={goal ? 'white' : 'ink'} size="md" />
+                  <span className={cn(typeCls.h3, goal ? 'text-dark-text' : 'text-ink')}>{label}</span>
+                </a>
+              </li>
+            );
+          })}
         </ol>
-        <p className="mt-6 max-w-2xl text-base text-ink-soft md:text-lg">
-          {fillLtr(builder.hero.subtitle, { shop: <span className="font-bold text-foreground">{settings.shopName}</span> })}
+        <p className={cn(typeCls.lead, 'mx-auto mt-8 max-w-2xl text-center')}>
+          {fillLtr(builder.hero.subtitle, { shop: <span className="font-bold text-ink">{settings.shopName}</span> })}
         </p>
       </section>
       <Builder settings={toPublicSettings(settings)} aiReady={aiReady(settings)} />
