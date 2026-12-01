@@ -11,12 +11,12 @@ const c = admin.orders;
 
 /**
  * Owner's decision (2026-11-21): a delivered order shows a plain GREEN check. This overrides
- * the Softy rule "green only for WhatsApp". #15803d is 5:1 on white.
+ * the Softy rule "green only for WhatsApp". `text-success` (#166534) is 7:1 on white.
  */
 export function TelegramSentMark({ markRef }: { markRef?: Ref<HTMLSpanElement> }) {
   return (
     <span ref={markRef} tabIndex={markRef ? -1 : undefined} title={c.telegramSent} className="inline-flex items-center outline-offset-2">
-      <CheckCircle2 aria-hidden className="size-6 text-[#15803d]" />
+      <CheckCircle2 aria-hidden className="size-6 text-success" />
       <span className="sr-only">{c.telegramSent}</span>
     </span>
   );

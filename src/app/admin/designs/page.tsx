@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowRight, ImageOff, Phone } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, StatTile, btn, segment } from '@/components/admin/kit';
+import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, StatTile, btn } from '@/components/admin/kit';
 import { PendingSubmit } from '@/components/admin/PendingSubmit';
 import { ORDERS_LIST_CAP, UNORDERED_DESIGN_DAYS } from '@/config/defaults';
 import { admin, common } from '@/content/ar';
@@ -234,7 +234,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
       {pages > 1 ? (
         <nav className="flex items-center justify-between gap-4">
           {pageNo > 1 ? (
-            <Link href={href(pageNo - 1)} className={segment(false)}>
+            <Link href={href(pageNo - 1)} className={btn.outline}>
               <ArrowRight aria-hidden className="size-5" />
               {d.prev}
             </Link>
@@ -245,7 +245,7 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
             {pageNo} / {pages}
           </Ltr>
           {pageNo < pages ? (
-            <Link href={href(pageNo + 1)} className={segment(false)}>
+            <Link href={href(pageNo + 1)} className={btn.outline}>
               {d.next}
               <ArrowLeft aria-hidden className="size-5" />
             </Link>

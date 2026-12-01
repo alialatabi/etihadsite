@@ -148,8 +148,8 @@ export function SheetPdfPreview({
       aria-busy={state === 'loading'}
       style={{ aspectRatio: `${SHEET_ASPECT.width} / ${SHEET_ASPECT.height}` }}
       className={cn(
-        'relative w-full overflow-hidden rounded-[2px] bg-white shadow-paper',
-        small ? 'max-w-24' : 'mx-auto max-w-[720px]',
+        'relative w-full overflow-hidden bg-white',
+        small ? 'max-w-24 rounded-md shadow-card' : 'mx-auto max-w-[720px] rounded-xl shadow-raised',
         className,
       )}
     >
@@ -163,7 +163,7 @@ export function SheetPdfPreview({
           className={cn(
             'absolute inset-0 flex items-center justify-center p-2 text-center font-sans text-ink-muted',
             small ? 'text-[10px] leading-tight' : 'text-sm',
-            state === 'loading' && 'animate-pulse bg-news/60',
+            state === 'loading' && 'animate-pulse bg-ground',
           )}
         >
           {state === 'error' ? admin.preview.error : small ? <span className="sr-only">{admin.preview.loading}</span> : admin.preview.loading}

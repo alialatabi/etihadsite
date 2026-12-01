@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { MessageCircle, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { EmptyState, Pill, TableFrame, field, segment, tableCls } from '@/components/admin/kit';
+import { EmptyState, Pill, TableFrame, field, segment, segmentTrack, tableCls } from '@/components/admin/kit';
+import { cardCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Money } from '@/components/Money';
 import { admin } from '@/content/ar';
@@ -88,9 +89,11 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
             </option>
           ))}
         </select>
-        <button type="button" aria-pressed={offersOnly} onClick={() => setOffersOnly((v) => !v)} className={segment(offersOnly)}>
-          {C.marketingFilter}
-        </button>
+        <div className={segmentTrack}>
+          <button type="button" aria-pressed={offersOnly} onClick={() => setOffersOnly((v) => !v)} className={segment(offersOnly)}>
+            {C.marketingFilter}
+          </button>
+        </div>
         <span className="text-[15px] text-ink-muted sm:ms-auto">
           {C.total}: <Ltr className="font-bold text-ink">{filtered.length}</Ltr>
         </span>
@@ -102,7 +105,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
         <>
         <ul className="flex flex-col gap-3 md:hidden">
           {filtered.map((r) => (
-            <li key={r.phone} className="paper-card flex flex-col gap-3 rounded-[2px] p-4">
+            <li key={r.phone} className={`${cardCls('white', 'sm')} flex flex-col gap-3`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-[16px] font-bold leading-normal text-ink">{r.name || C.noName}</p>
                 <OptInPill optedIn={r.marketingOptIn === true} />
@@ -117,7 +120,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
                 {[r.governorate, r.district].filter(Boolean).join(' · ')}
                 {r.landmark ? <span className="block text-[14px] text-ink-muted">{r.landmark}</span> : null}
               </p>
-              <dl className="grid grid-cols-3 gap-2 border-t border-dashed border-line pt-3">
+              <dl className="grid grid-cols-3 gap-2 border-t border-line pt-3">
                 <div>
                   <dt className="text-[14px] text-ink-muted">{C.columns.orders}</dt>
                   <dd className="text-[15px] font-semibold tabular-nums">

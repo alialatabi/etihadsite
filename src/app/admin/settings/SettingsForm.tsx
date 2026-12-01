@@ -52,13 +52,13 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
   return (
     <form action={formAction} className="flex flex-col gap-6">
       {saved && !state.error ? (
-        <p role="status" className="flex items-center gap-2 rounded-[2px] border border-[#15803d]/30 bg-white px-4 py-3 text-[15px] font-semibold text-[#15803d]">
+        <p role="status" className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-[15px] font-semibold text-success">
           <CheckIcon aria-hidden className="size-5 shrink-0" />
           {s.saved}
         </p>
       ) : null}
       {state.error ? (
-        <p role="alert" className="flex items-center gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint px-4 py-3 text-[15px] font-semibold text-brand-ink">
+        <p role="alert" className="flex items-center gap-2 rounded-xl bg-brand-tint px-4 py-3 text-[15px] font-semibold text-brand-ink">
           <CircleAlert aria-hidden className="size-5 shrink-0" />
           {state.error}
         </p>
@@ -78,7 +78,7 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
         <div className="flex flex-col gap-3">
           <h3 className="text-[16px] font-bold leading-normal text-ink">{s.materialsTitle}</h3>
           {MATERIALS.map((k) => (
-            <div key={k} className="grid items-end gap-3 rounded-[2px] border border-line bg-news-light p-4 md:grid-cols-[1fr_2fr_auto]">
+            <div key={k} className="grid items-end gap-3 rounded-xl bg-ground p-4 md:grid-cols-[1fr_2fr_auto]">
               <div className="text-[16px] font-bold text-ink md:pb-3">{common.materials[k]}</div>
               <Field name={`${k}Price`} label={s.pricePerSheet} defaultValue={String(pr.materials[k].pricePerSheetIqd)} type="number" dir="ltr" step="1" />
               <div className="md:pb-0.5">
@@ -98,7 +98,7 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
           <p className={field.hint}>{s.tiersHint}</p>
           <input type="hidden" name="tiers" value={tiersJson} />
           {tiers.map((row, i) => (
-            <div key={i} className="grid items-end gap-3 rounded-[2px] border border-line bg-news-light p-4 md:grid-cols-[1fr_1fr_auto]">
+            <div key={i} className="grid items-end gap-3 rounded-xl bg-ground p-4 md:grid-cols-[1fr_1fr_auto]">
               <div className="flex flex-col gap-2">
                 <Label htmlFor={`tier-from-${i}`} className={field.label}>{s.tierFrom}</Label>
                 <Input id={`tier-from-${i}`} className={field.input} type="number" step={1} min={1} dir="ltr" value={row.minSheets} onChange={(e) => patch(i, { minSheets: e.target.value })} />
@@ -135,7 +135,7 @@ export function SettingsForm({ settings, saved }: { settings: ShopSettings; save
           // Prefill with what is in effect today (fallbacks applied), not with the raw stored keys.
           const now = resolveShapeSpacing(settings.layout, shape);
           return (
-            <fieldset key={shape} className="grid gap-3 rounded-[2px] border border-line bg-news-light p-4 md:grid-cols-3">
+            <fieldset key={shape} className="grid gap-3 rounded-xl bg-ground p-4 md:grid-cols-3">
               <legend className="px-1 text-[16px] font-bold text-ink">{s.shapeHeading[shape]}</legend>
               <Field name={margin.name} label={s.margin} defaultValue={String(umToMm(now.marginUm))} type="number" dir="ltr" />
               <Field name={gapX.name} label={s.gapX} defaultValue={String(umToMm(now.gapXUm))} type="number" dir="ltr" />
