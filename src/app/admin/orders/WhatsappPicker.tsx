@@ -9,16 +9,21 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 import { whatsapp } from '@/content/ar/whatsapp';
 import { whatsappUrl } from '@/lib/parse/phone';
 import type { WhatsappMessage } from '@/lib/types';
-import { fillWhatsappMessage } from '@/lib/whatsapp-message';
+import { fillWhatsappMessage, hasUnfillableToken } from '@/lib/whatsapp-message';
 import { cn } from '@/lib/utils';
 
-/** What the picker needs from an order: nothing else of it reaches the dialog. */
+/**
+ * What the picker needs from the person (and the order, when there is one): nothing else reaches the dialog.
+ * `orderNo` and `totalIqd` are `undefined` for a target with NO order (a lead from the phone gate, a customer whose
+ * last order is gone): their tokens are then removed and the dialog says so. `totalIqd: null` is an order whose
+ * price is unknown (legacy) and still reads «يُحدد عند التأكيد».
+ */
 export interface PickerOrder {
   /** Normalised digits, "9647XXXXXXXXX". */
   phone: string;
   name?: string;
-  orderNo: string;
-  totalIqd: number | null;
+  orderNo?: string;
+  totalIqd?: number | null;
 }
 
 const FOCUS = 'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink';
@@ -66,6 +71,7 @@ export function PickerChoices({
               orderNo: order.orderNo,
               totalIqd: order.totalIqd,
             });
+            const short = hasUnfillableToken(m.text, order);
             return (
               <li key={m.name} className="shrink-0">
                 <a
@@ -80,6 +86,11 @@ export function PickerChoices({
                     {filled}
                   </span>
                 </a>
+                {short ? (
+                  <p className="mt-1.5 px-1 text-[14px] leading-normal text-ink-muted [overflow-wrap:anywhere]">
+                    {whatsapp.dialog.cannotFill}
+                  </p>
+                ) : null}
               </li>
             );
           })}
@@ -154,8 +165,26 @@ export function WhatsappPickerProvider({
   );
 }
 
-/** «إرسال رسالة على الواتساب» on a card: opens the page's one dialog for this order. */
-export function WhatsappButton({ order, className }: { order: PickerOrder; className?: string }) {
+/**
+ * «إرسال رسالة على الواتساب»: opens the page's one dialog for this target. The same button everywhere in /admin
+ * (order cards, the order page, the designs gallery, the phones list, the customers table); a page puts ONE
+ * `WhatsappPickerProvider` around its buttons. Where space is tight a screen keeps its own shorter `label` and size:
+ * `className` is merged over the full-width capsule, and `bare` drops the capsule for a screen that draws its own look
+ * (the customers table link). Nothing else in /admin may build a wa.me link.
+ */
+export function WhatsappButton({
+  order,
+  className,
+  label = whatsapp.send,
+  bare = false,
+  iconClassName = 'size-5',
+}: {
+  order: PickerOrder;
+  className?: string;
+  label?: string;
+  bare?: boolean;
+  iconClassName?: string;
+}) {
   const picker = useContext(PickerContext);
   if (!picker) throw new Error('WhatsappButton must be inside WhatsappPickerProvider');
   return (
@@ -163,10 +192,10 @@ export function WhatsappButton({ order, className }: { order: PickerOrder; class
       type="button"
       aria-haspopup="dialog"
       onClick={(e) => picker.open(order, e.currentTarget)}
-      className={cn(btn.whatsapp, 'w-full', className)}
+      className={bare ? className : cn(btn.whatsapp, 'w-full', className)}
     >
-      <MessageCircle aria-hidden className="size-5" />
-      {whatsapp.send}
+      <MessageCircle aria-hidden className={iconClassName} />
+      {label}
     </button>
   );
 }

@@ -99,4 +99,35 @@ describe('PickerChoices', () => {
     expect(out).toContain('line-clamp-3');
     expect(hrefs(out).some((h) => h.includes('%0A'))).toBe(true);
   });
+
+  describe('a target without an order (a lead or a customer with no known order)', () => {
+    const lead: PickerOrder = { phone: order.phone };
+    const text = (out: string) => {
+      const link = hrefs(out).find((h) => h.includes('text='));
+      return decodeURIComponent((link ?? '').split('text=')[1] ?? '');
+    };
+
+    it('no order number or total: the tokens go with the space before them, a short note explains it', () => {
+      const out = render([{ name: 'x', text: 'هلا {الاسم}، طلبك {رقم الطلب} مجموعه {المجموع}' }], lead);
+      expect(text(out)).toBe('هلا، طلبك مجموعه');
+      expect(out).toContain(whatsapp.dialog.cannotFill);
+      expect(out).not.toMatch(/null|undefined|NaN/);
+    });
+
+    it('a message without order tokens has no note', () => {
+      const out = render([{ name: 'x', text: 'هلا {الاسم}' }], lead);
+      expect(out).not.toContain(whatsapp.dialog.cannotFill);
+    });
+
+    it('an order target never shows the note, even for a legacy total', () => {
+      const legacy: PickerOrder = { phone: order.phone, orderNo: 'EP-1', totalIqd: null };
+      const out = render([{ name: 'x', text: '{رقم الطلب} {المجموع}' }], legacy);
+      expect(out).not.toContain(whatsapp.dialog.cannotFill);
+      expect(text(out)).toBe('EP-1 يُحدد عند التأكيد');
+    });
+
+    it('the plain chat link still works with no order', () => {
+      expect(hrefs(render([], lead))).toContain(whatsappUrl(order.phone));
+    });
+  });
 });

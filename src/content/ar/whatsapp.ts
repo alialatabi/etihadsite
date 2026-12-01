@@ -1,5 +1,5 @@
 /**
- * WhatsApp messages copy (admin settings section «رسائل الواتساب» and the picker dialog on the orders list).
+ * WhatsApp messages copy (admin settings section «رسائل الواتساب» and the picker dialog opened from every admin WhatsApp button).
  * Visible text.
  *
  * Lives in its own file and is NOT exported from the '@/content/ar' barrel: the copy golden test pins
@@ -31,7 +31,7 @@ export const whatsapp = {
     tooMany: 'أكثر شيء 30 رسالة.',
     tooLong: 'اسم الرسالة لحد 60 حرف، ونصها لحد 1000 حرف.',
   },
-  /** Orders list (used from the order cards). */
+  /** Every WhatsApp button in /admin (order cards, order page, designs, phones). */
   send: 'إرسال رسالة على الواتساب',
   dialog: {
     title: 'اختار الرسالة',
@@ -39,6 +39,8 @@ export const whatsapp = {
     empty: 'ماكو رسائل محفوظة بعد.',
     toSettings: 'أضف رسائل من الإعدادات',
     close: 'سكّر',
+    /** Under a message that holds the order number or total token when the target (a lead, a customer) has no order. */
+    cannotFill: 'بيها رقم طلب أو مبلغ، وهذا الرقم ما عنده طلب',
   },
   details: 'تفاصيل الطلب',
   statusSaved: 'انحفظت الحالة.',

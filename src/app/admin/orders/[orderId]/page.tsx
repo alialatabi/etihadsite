@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowRight, Check, Download, MessageCircle, Phone } from 'lucide-react';
+import { ArrowRight, Check, Download, Phone } from 'lucide-react';
 import { SheetPdfPreview } from '@/components/admin/SheetPdfPreview';
 import { AdminPageHeader, InfoStrip, Panel, Pill, StatusPill, btn, type PillTone } from '@/components/admin/kit';
 import { Ltr } from '@/components/Ltr';
@@ -10,7 +10,6 @@ import { requireAdmin } from '@/lib/auth/guard';
 import { shapeLabel, sizeLabel } from '@/lib/order-text';
 import { isCutOutDesign } from '@/lib/order-record';
 import { count } from '@/lib/plural';
-import { whatsappUrl } from '@/lib/parse/phone';
 import { getSettings } from '@/lib/settings';
 import { getStorage } from '@/lib/storage';
 import { ID_RE } from '@/lib/storage/paths';
@@ -18,6 +17,7 @@ import type { OrderDesignRecord, OrderRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { formatBaghdad, isPdfPurged, orderPriceView, telegramLabel } from '../../_lib';
 import { backQuery } from '../filters';
+import { WhatsappButton, WhatsappPickerProvider } from '../WhatsappPicker';
 import { StatusForm } from './StatusForm';
 import { noteCls } from '@/components/curves';
 
@@ -68,7 +68,8 @@ export default async function OrderDetailPage({
   if (!o) notFound();
   const d = admin.detail;
   const pv = orderPriceView(o);
-  const pdfPurged = isPdfPurged(o.createdAt, (await getSettings()).retentionDays);
+  const settings = await getSettings();
+  const pdfPurged = isPdfPurged(o.createdAt, settings.retentionDays);
   const designs = designsOf(o);
   const multi = o.designs !== undefined;
   /** The list this page was opened from (validated again here); '' = plain /admin. */
@@ -99,6 +100,7 @@ export default async function OrderDetailPage({
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
+          <WhatsappPickerProvider messages={settings.whatsappMessages ?? []}>
           <Panel title={d.customer}>
             <dl>
               <Row label={d.name}>{o.customer.name || admin.orders.noName}</Row>
@@ -116,16 +118,12 @@ export default async function OrderDetailPage({
               <Row label={d.landmark}>{o.customer.landmark}</Row>
               <Row label={d.notes}>{o.customer.notes || admin.orders.missing}</Row>
             </dl>
-            <a
-              href={whatsappUrl(o.customer.phone)}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(btn.whatsapp, 'mt-4 w-full sm:w-auto')}
-            >
-              <MessageCircle aria-hidden className="size-5" />
-              {admin.orders.whatsapp}
-            </a>
+            <WhatsappButton
+              order={{ phone: o.customer.phone, name: o.customer.name || undefined, orderNo: o.displayNo, totalIqd: pv.totalIqd }}
+              className="mt-4 sm:w-auto"
+            />
           </Panel>
+          </WhatsappPickerProvider>
 
           <Panel title={d.summary}>
             <dl>

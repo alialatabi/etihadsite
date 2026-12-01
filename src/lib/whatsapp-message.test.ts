@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { admin } from '@/content/ar';
 import { whatsapp } from '@/content/ar/whatsapp';
-import { fillWhatsappMessage } from '@/lib/whatsapp-message';
+import { fillWhatsappMessage, hasUnfillableToken } from '@/lib/whatsapp-message';
 
 const T = whatsapp.tokens;
 const base = { name: 'أحمد', orderNo: 'EP-251107-AB3C', totalIqd: 12_500 };
@@ -81,3 +81,40 @@ describe('fillWhatsappMessage', () => {
     expect(fillWhatsappMessage('', base)).toBe('');
   });
 });
+
+describe('a target without an order (a lead, a customer with no known order)', () => {
+  const lead = { name: undefined, orderNo: undefined, totalIqd: undefined };
+
+  it('an undefined order number drops the token and the one space before it', () => {
+    expect(fillWhatsappMessage(`هلا، بخصوص طلبك ${T.orderNo} شكراً`, { ...base, orderNo: undefined })).toBe('هلا، بخصوص طلبك شكراً');
+    expect(fillWhatsappMessage(`${T.orderNo}`, { ...base, orderNo: undefined })).toBe('');
+    expect(fillWhatsappMessage(`رقم${T.orderNo}`, { ...base, orderNo: '' })).toBe('رقم');
+  });
+
+  it('an undefined total drops the token and the one space before it, a null one still says «يُحدد عند التأكيد»', () => {
+    expect(fillWhatsappMessage(`المجموع ${T.total}`, { ...base, totalIqd: undefined })).toBe('المجموع');
+    expect(fillWhatsappMessage(`المجموع ${T.total}`, { ...base, totalIqd: null })).toBe(`المجموع ${admin.orders.totalUnset}`);
+  });
+
+  it('a lead reads well with all three tokens missing', () => {
+    const out = fillWhatsappMessage(`هلا ${T.name}، طلبك ${T.orderNo} مجموعه ${T.total}`, lead);
+    expect(out).toBe('هلا، طلبك مجموعه');
+    expect(out).not.toMatch(/null|undefined|NaN|\{/);
+  });
+
+  it('an order number that holds a token or `$&` stays literal', () => {
+    expect(fillWhatsappMessage(`${T.orderNo}`, { ...base, orderNo: `${T.total}$&` })).toBe(`${T.total}$&`);
+  });
+});
+
+describe('hasUnfillableToken', () => {
+  it('true only when the text holds a token this target cannot fill', () => {
+    expect(hasUnfillableToken(`طلبك ${T.orderNo}`, { orderNo: undefined, totalIqd: 1 })).toBe(true);
+    expect(hasUnfillableToken(`مجموعه ${T.total}`, { orderNo: 'EP-1', totalIqd: undefined })).toBe(true);
+    expect(hasUnfillableToken(`طلبك ${T.orderNo}`, { orderNo: 'EP-1', totalIqd: undefined })).toBe(false);
+    expect(hasUnfillableToken(`مجموعه ${T.total}`, { orderNo: undefined, totalIqd: null })).toBe(false);
+    expect(hasUnfillableToken(`هلا ${T.name}`, { orderNo: undefined, totalIqd: undefined })).toBe(false);
+    expect(hasUnfillableToken('بدون رموز', { orderNo: undefined, totalIqd: undefined })).toBe(false);
+  });
+});
+

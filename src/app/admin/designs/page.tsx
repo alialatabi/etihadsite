@@ -12,12 +12,13 @@ import { getSettings } from '@/lib/settings';
 import { shopDayKey } from '@/lib/shop-time';
 import { getStorage } from '@/lib/storage';
 import type { AiBlock, AiGenerationFilter, AiGenerationRecord, AiUsageRow, OrderRecord } from '@/lib/types';
-import { formatBaghdad, isPdfPurged } from '../_lib';
+import { formatBaghdad, isPdfPurged, orderPriceView } from '../_lib';
 import { blockIpAction, unblockIpAction } from './actions';
 import { customerAllTime } from './all-time';
 import { listAiBlocks } from './blocks';
 import { DesignGrid, type DesignOrderInfo } from './DesignGrid';
 import { FilterBar, type StaffOption } from './FilterBar';
+import { WhatsappPickerProvider } from '../orders/WhatsappPicker';
 import { filterQuery, matchOrderIds, parseDesignFilters } from './filters';
 import { designsSummary, usageSince } from './summary';
 
@@ -94,8 +95,9 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
     const o = r.value;
     orders[orderIds[i]] = {
       displayNo: o.displayNo,
-      customerName: o.customer.name || admin.orders.noName,
+      customerName: o.customer.name ?? '',
       phone: o.customer.phone,
+      totalIqd: orderPriceView(o).totalIqd,
       pdfAvailable: !o.designs && !isPdfPurged(o.createdAt, settings.retentionDays, now),
     };
   });
@@ -228,7 +230,10 @@ export default async function DesignsPage({ searchParams }: { searchParams: Sear
       {generations.rows.length === 0 ? (
         <EmptyState icon={ImageOff} title={d.empty} />
       ) : (
-        <DesignGrid rows={generations.rows} staffNames={staffNames} orders={orders} nowMs={now.getTime()} />
+        // ONE picker dialog for the whole gallery (the saved messages go to the browser, this page is admin only).
+        <WhatsappPickerProvider messages={settings.whatsappMessages ?? []}>
+          <DesignGrid rows={generations.rows} staffNames={staffNames} orders={orders} nowMs={now.getTime()} />
+        </WhatsappPickerProvider>
       )}
 
       {pages > 1 ? (

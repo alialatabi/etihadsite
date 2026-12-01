@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, MessageCircle, PhoneOff, Search } from 'lucide-react';
+import { ArrowRight, PhoneOff, Search } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { AdminPageHeader, EmptyState, InfoStrip, Panel, Pill, btn, field } from '@/components/admin/kit';
@@ -7,14 +7,16 @@ import { PendingSubmit } from '@/components/admin/PendingSubmit';
 import { cardCls } from '@/components/curves';
 import { admin, common } from '@/content/ar';
 import { requireAdmin } from '@/lib/auth/guard';
-import { formatPhoneLocal, whatsappUrl } from '@/lib/parse/phone';
+import { formatPhoneLocal } from '@/lib/parse/phone';
 import { count } from '@/lib/plural';
+import { getSettings } from '@/lib/settings';
 import { getStorage } from '@/lib/storage';
 import type { AiBlock, AiLeadRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { formatBaghdad } from '../../_lib';
 import { blockIpAction, blockPhoneAction, unblockIpAction, unblockPhoneAction } from '../actions';
 import { listAiBlocks } from '../blocks';
+import { WhatsappButton, WhatsappPickerProvider } from '../../orders/WhatsappPicker';
 import { PHONES_LIST_CAP, PHONES_PATH, parsePhonesParams } from '../phones-params';
 
 export const dynamic = 'force-dynamic';
@@ -44,9 +46,14 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
   await requireAdmin();
   const { q, search, error } = parsePhonesParams(await searchParams);
 
-  const [{ leads, ready }, blocks] = await Promise.all([
+  const [{ leads, ready }, blocks, messages] = await Promise.all([
     loadLeads(search),
     listAiBlocks().catch((): AiBlock[] => []),
+    // The saved WhatsApp messages for the picker; a failing settings read never breaks the list.
+    getSettings().then(
+      (s) => s.whatsappMessages ?? [],
+      (): never[] => [],
+    ),
   ]);
   const blockedKeys = new Set(blocks.map((b) => b.ipKey));
   const notice =
@@ -114,91 +121,85 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
       {leads.length === 0 ? (
         <EmptyState icon={PhoneOff} title={p.empty} />
       ) : (
-        <ul className="flex flex-col gap-4">
-          {leads.map((lead) => (
-            <li key={lead.phone} className={cn(cardCls('white', 'sm'), 'flex flex-col gap-4')}>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <Ltr className="text-[18px] font-bold text-ink">{formatPhoneLocal(lead.phone)}</Ltr>
-                {lead.blocked ? <Pill tone="warn">{p.blockedBadge}</Pill> : <Pill>{p.activeBadge}</Pill>}
-                <Pill tone="info">
-                  <Ltr>{lead.designs}</Ltr> {count(lead.designs, common.plural.design)}
-                </Pill>
-              </div>
-
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2">
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-ink-muted">{p.columns.firstSeen}:</dt>
-                  <dd className="font-medium text-ink">{formatBaghdad(lead.firstAt)}</dd>
+        <WhatsappPickerProvider messages={messages}>
+          <ul className="flex flex-col gap-4">
+            {leads.map((lead) => (
+              <li key={lead.phone} className={cn(cardCls('white', 'sm'), 'flex flex-col gap-4')}>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Ltr className="text-[18px] font-bold text-ink">{formatPhoneLocal(lead.phone)}</Ltr>
+                  {lead.blocked ? <Pill tone="warn">{p.blockedBadge}</Pill> : <Pill>{p.activeBadge}</Pill>}
+                  <Pill tone="info">
+                    <Ltr>{lead.designs}</Ltr> {count(lead.designs, common.plural.design)}
+                  </Pill>
                 </div>
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-ink-muted">{p.columns.lastSeen}:</dt>
-                  <dd className="font-medium text-ink">{formatBaghdad(lead.lastAt)}</dd>
+
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2">
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-ink-muted">{p.columns.firstSeen}:</dt>
+                    <dd className="font-medium text-ink">{formatBaghdad(lead.firstAt)}</dd>
+                  </div>
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-ink-muted">{p.columns.lastSeen}:</dt>
+                    <dd className="font-medium text-ink">{formatBaghdad(lead.lastAt)}</dd>
+                  </div>
+                </dl>
+
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-[15px] font-bold text-ink-soft">{p.columns.ips}</h2>
+                  {lead.ips.length === 0 ? (
+                    <p className="text-[15px] text-ink-muted">{p.noIps}</p>
+                  ) : (
+                    <ul className="divide-y divide-line rounded-md ring-1 ring-line">
+                      {lead.ips.map((ip) => (
+                        <li key={ip.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                          <Ltr className="text-[16px] font-bold text-ink">{ip.ip || ip.ipKey.slice(0, 8)}</Ltr>
+                          <span className="text-[14px] font-medium text-ink-muted">
+                            {fillLtr(p.ipCount, { n: ip.count, unit: <>{count(ip.count, p.timesPlural)}</> })}
+                          </span>
+                          <span className="text-[14px] font-medium text-ink-muted">
+                            {p.ipLast}: {formatBaghdad(ip.lastAt)}
+                          </span>
+                          <div className="ms-auto flex flex-wrap items-center gap-2">
+                            <Link href={`/admin/designs?ip=${ip.ipKey}`} className={btn.outline}>
+                              {d.view}
+                            </Link>
+                            {blockedKeys.has(ip.ipKey) ? (
+                              <form action={unblockIpAction}>
+                                <input type="hidden" name="ipKey" value={ip.ipKey} />
+                                <PendingSubmit className={btn.outline}>{d.unblock}</PendingSubmit>
+                              </form>
+                            ) : (
+                              <form action={blockIpAction}>
+                                <input type="hidden" name="ipKey" value={ip.ipKey} />
+                                <input type="hidden" name="ip" value={ip.ip} />
+                                <PendingSubmit className={btn.danger}>{d.block}</PendingSubmit>
+                              </form>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="text-[14px] leading-normal text-ink-muted">{p.ipsNote}</p>
                 </div>
-              </dl>
 
-              <div className="flex flex-col gap-2">
-                <h2 className="text-[15px] font-bold text-ink-soft">{p.columns.ips}</h2>
-                {lead.ips.length === 0 ? (
-                  <p className="text-[15px] text-ink-muted">{p.noIps}</p>
-                ) : (
-                  <ul className="divide-y divide-line rounded-md ring-1 ring-line">
-                    {lead.ips.map((ip) => (
-                      <li key={ip.ipKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-                        <Ltr className="text-[16px] font-bold text-ink">{ip.ip || ip.ipKey.slice(0, 8)}</Ltr>
-                        <span className="text-[14px] font-medium text-ink-muted">
-                          {fillLtr(p.ipCount, { n: ip.count, unit: <>{count(ip.count, p.timesPlural)}</> })}
-                        </span>
-                        <span className="text-[14px] font-medium text-ink-muted">
-                          {p.ipLast}: {formatBaghdad(ip.lastAt)}
-                        </span>
-                        <div className="ms-auto flex flex-wrap items-center gap-2">
-                          <Link href={`/admin/designs?ip=${ip.ipKey}`} className={btn.outline}>
-                            {d.view}
-                          </Link>
-                          {blockedKeys.has(ip.ipKey) ? (
-                            <form action={unblockIpAction}>
-                              <input type="hidden" name="ipKey" value={ip.ipKey} />
-                              <PendingSubmit className={btn.outline}>{d.unblock}</PendingSubmit>
-                            </form>
-                          ) : (
-                            <form action={blockIpAction}>
-                              <input type="hidden" name="ipKey" value={ip.ipKey} />
-                              <input type="hidden" name="ip" value={ip.ip} />
-                              <PendingSubmit className={btn.danger}>{d.block}</PendingSubmit>
-                            </form>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-[14px] leading-normal text-ink-muted">{p.ipsNote}</p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/admin/designs?phone=${lead.phone}`} className={btn.outline}>
-                  {p.viewDesigns}
-                </Link>
-                <a
-                  href={whatsappUrl(lead.phone, d.card.leadWhatsappText)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={btn.whatsapp}
-                >
-                  <MessageCircle aria-hidden className="size-4 shrink-0" />
-                  {p.whatsapp}
-                </a>
-                <form action={lead.blocked ? unblockPhoneAction : blockPhoneAction} className="ms-auto">
-                  <input type="hidden" name="phone" value={lead.phone} />
-                  <input type="hidden" name="q" value={q} />
-                  <PendingSubmit className={lead.blocked ? btn.outline : btn.danger}>
-                    {lead.blocked ? p.unblockPhone : p.blockPhone}
-                  </PendingSubmit>
-                </form>
-              </div>
-            </li>
-          ))}
-        </ul>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link href={`/admin/designs?phone=${lead.phone}`} className={btn.outline}>
+                    {p.viewDesigns}
+                  </Link>
+                  <WhatsappButton order={{ phone: lead.phone }} className="w-auto" />
+                  <form action={lead.blocked ? unblockPhoneAction : blockPhoneAction} className="ms-auto">
+                    <input type="hidden" name="phone" value={lead.phone} />
+                    <input type="hidden" name="q" value={q} />
+                    <PendingSubmit className={lead.blocked ? btn.outline : btn.danger}>
+                      {lead.blocked ? p.unblockPhone : p.blockPhone}
+                    </PendingSubmit>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </WhatsappPickerProvider>
       )}
     </section>
   );

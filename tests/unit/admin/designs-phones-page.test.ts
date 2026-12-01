@@ -35,9 +35,12 @@ vi.mock('@/app/admin/designs/actions', () => ({
   deleteDesignAction: vi.fn(),
 }));
 
+vi.mock('@/app/admin/orders/WhatsappPicker', async () => (await import('./whatsapp-spy')).pickerMock());
+
 import { DesignGrid } from '@/app/admin/designs/DesignGrid';
 import DesignsPage from '@/app/admin/designs/page';
 import PhonesPage from '@/app/admin/designs/phones/page';
+import { spy } from './whatsapp-spy';
 
 const d = admin.designs;
 const p = d.phones;
@@ -65,6 +68,7 @@ const renderDesigns = async (sp: Record<string, string | string[] | undefined> =
   renderToStaticMarkup(await DesignsPage({ searchParams: Promise.resolve(sp) }));
 
 beforeEach(() => {
+  spy.reset();
   store.hasLeads = true;
   store.blocks = [];
   requireAdmin.mockReset().mockResolvedValue(undefined);
@@ -86,7 +90,9 @@ describe('PhonesPage', () => {
     expect(html).toContain('1.2.3.4');
     expect(html).toContain('5.6.7.8');
     expect(html).toContain(`/admin/designs?phone=${PHONE}`);
-    expect(html).toContain(`https://wa.me/${PHONE}?text=`);
+    // The WhatsApp button opens the picker for this phone (no wa.me link on the page itself).
+    expect(spy.buttons.map((b) => b.order)).toEqual([{ phone: PHONE }]);
+    expect(html).not.toContain('wa.me');
     expect(html).toContain(p.blockPhone);
     expect(html).not.toContain(p.unblockPhone);
     expect(html).toContain(p.ipsNote);
@@ -188,7 +194,7 @@ describe('DesignGrid phone on a card', () => {
     const html = render([row({ phone: PHONE })]);
     expect(html).toContain(d.card.phone);
     expect(html).toContain('0770 123 4567');
-    expect(html).toContain(`https://wa.me/${PHONE}?text=${encodeURIComponent(d.card.leadWhatsappText)}`);
+    expect(spy.buttons.map((b) => b.order)).toEqual([{ phone: PHONE }]);
     expect(html).toContain(`href="/admin/designs?phone=${PHONE}"`);
     expect(html).toContain(d.card.phoneDesigns);
   });
@@ -197,15 +203,15 @@ describe('DesignGrid phone on a card', () => {
     const html = render([row()]);
     expect(html).not.toContain(d.card.phoneDesigns);
     expect(html).not.toContain('wa.me');
+    expect(spy.buttons).toHaveLength(0);
   });
 
   it('an ordered design keeps today display: the order customer, no lead block', () => {
     const html = render([row({ phone: PHONE, orderId: 'order_00000001' })], {
-      order_00000001: { displayNo: 'EP-1', customerName: 'علي', phone: '9647709999999', pdfAvailable: false },
+      order_00000001: { displayNo: 'EP-1', customerName: 'علي', phone: '9647709999999', totalIqd: 1000, pdfAvailable: false },
     });
     expect(html).not.toContain(d.card.phoneDesigns);
     expect(html).not.toContain(d.card.phone + ':');
-    expect(html).toContain(`https://wa.me/9647709999999?text=`);
-    expect(html).not.toContain(`https://wa.me/${PHONE}`);
+    expect(spy.buttons.map((b) => b.order.phone)).toEqual(['9647709999999']);
   });
 });

@@ -1,9 +1,11 @@
 import { Download } from 'lucide-react';
 import { requireAdmin } from '@/lib/auth/guard';
+import { getSettings } from '@/lib/settings';
 import { getStorage } from '@/lib/storage';
 import { admin } from '@/content/ar';
 import { AdminPageHeader, btn } from '@/components/admin/kit';
-import { formatBaghdad } from '../_lib';
+import { formatBaghdad, orderPriceView } from '../_lib';
+import { WhatsappPickerProvider } from '../orders/WhatsappPicker';
 import { CustomersTable } from './CustomersTable';
 import type { CustomerRow } from './filter';
 
@@ -12,8 +14,8 @@ export const dynamic = 'force-dynamic';
 export default async function CustomersPage() {
   await requireAdmin();
   const storage = getStorage();
-  const [customers, orders] = await Promise.all([storage.listCustomers(), storage.listOrders()]);
-  const existing = new Set(orders.map((o) => o.orderId));
+  const [customers, orders, settings] = await Promise.all([storage.listCustomers(), storage.listOrders(), getSettings()]);
+  const byId = new Map(orders.map((o) => [o.orderId, o]));
   const rows: CustomerRow[] = customers.map((c) => ({
     phone: c.phone,
     name: c.name ?? '',
@@ -24,7 +26,9 @@ export default async function CustomersPage() {
     totalIqd: c.totalIqd,
     lastLabel: formatBaghdad(c.lastOrderAt),
     lastDisplayNo: c.lastDisplayNo,
-    lastOrderId: existing.has(c.lastOrderId) ? c.lastOrderId : null,
+    lastOrderId: byId.has(c.lastOrderId) ? c.lastOrderId : null,
+    // The LAST order's own total for the WhatsApp message; an order that is gone has none (never the lifetime total).
+    lastTotalIqd: byId.has(c.lastOrderId) ? orderPriceView(byId.get(c.lastOrderId)!).totalIqd : undefined,
     marketingOptIn: c.marketingOptIn === true,
   }));
   return (
@@ -44,7 +48,9 @@ export default async function CustomersPage() {
           </>
         }
       />
-      <CustomersTable rows={rows} />
+      <WhatsappPickerProvider messages={settings.whatsappMessages ?? []}>
+        <CustomersTable rows={rows} />
+      </WhatsappPickerProvider>
     </section>
   );
 }
