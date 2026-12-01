@@ -4,7 +4,7 @@ import { useId, useRef, useState, type Ref } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LoaderCircle } from 'lucide-react';
 import { builder } from '@/content/ar';
-import { ctaCls, fieldCls } from '@/components/collage';
+import { ctaCls, fieldCls, typeCls } from '@/components/curves';
 import { Ltr } from '@/components/Ltr';
 import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -35,7 +35,7 @@ export function PhoneGateDialog({ open, uploadId, onRemember }: { open: boolean;
           data-slot="dialog-content"
           dir="rtl"
           className={cn(
-            'fixed top-1/2 start-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 gap-4 rounded-[2px] bg-white p-5 text-sm text-ink shadow-paper outline-none sm:max-w-md',
+            'fixed top-1/2 start-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 rtl:translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl squircle bg-white p-6 text-sm text-ink shadow-raised ring-0 outline-none sm:max-w-md',
             'duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
           )}
         >
@@ -126,7 +126,7 @@ export function PhoneGateFormView({
       }}
     >
       <div className="grid gap-2">
-        <DialogTitle className="font-heading text-xl leading-snug font-bold text-ink">{builder.phoneGate.title}</DialogTitle>
+        <DialogTitle className={cn(typeCls.h3, 'text-ink')}>{builder.phoneGate.title}</DialogTitle>
         <DialogDescription className="text-[15px] leading-relaxed text-ink-soft">{builder.phoneGate.body}</DialogDescription>
       </div>
 
@@ -135,7 +135,7 @@ export function PhoneGateFormView({
           {builder.phoneGate.label}
         </Label>
         <div dir="ltr" className="flex items-center gap-2">
-          <span className="flex h-12 items-center rounded-[2px] border border-input bg-news px-3 text-base font-medium tabular-nums text-ink" aria-hidden="true">
+          <span className="flex h-12 items-center rounded-md border border-input bg-ground px-4 text-base font-medium tabular-nums text-ink" aria-hidden="true">
             <Ltr>+964</Ltr>
           </span>
           <Input

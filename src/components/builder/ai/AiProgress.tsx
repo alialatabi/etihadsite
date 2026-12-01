@@ -40,10 +40,10 @@ export function AiProgressView({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.floor(percent)}
-        className="flex h-3 w-full justify-start overflow-hidden rounded-[2px] border border-ink/25 bg-news"
+        className="flex h-3 w-full justify-start overflow-hidden rounded-pill bg-surface-hover"
       >
         <div
-          className="h-full shrink-0 rounded-[2px] bg-brand transition-[width] duration-500 ease-linear motion-reduce:transition-none"
+          className="h-full shrink-0 rounded-pill bg-ink transition-[width] duration-500 ease-linear motion-reduce:transition-none"
           style={{ width: `${percent}%` }}
         />
       </div>
