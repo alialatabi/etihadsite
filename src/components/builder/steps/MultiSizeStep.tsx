@@ -5,6 +5,7 @@ import { TriangleAlert } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
+import { Card, typeCls } from '@/components/curves';
 import { safeFormatCm, safeParseCm } from '../safe';
 import type { DesignRow } from '../multi-logic';
 import { ProtectedFrame } from '../protect';
@@ -49,7 +50,7 @@ export function MultiSizeStep({ b }: { b: BuilderApi }) {
 
       <div id="size-multi-msg" aria-live="polite">
         {combined && (
-          <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{combined}</span>
           </p>
@@ -74,19 +75,19 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
   const onHeight = r.index === 0 ? b.onHeightChange : (v: string) => b.onExtraHeightChange(r.id, v);
 
   return (
-    <li className="paper-card space-y-3 p-4">
+    <Card as="li" size="sm" className="space-y-3 md:p-4">
       <div className="flex items-center gap-3">
         {r.design ? (
           <ProtectedFrame
             enabled={b.aiProtected === true}
-            className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]"
+            className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
             <img src={r.design.previewUrl} alt="" draggable={b.aiProtected === true ? false : undefined} className="max-h-full max-w-full object-contain" />
           </ProtectedFrame>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h3 id={`size-title-${n}`} className="font-heading text-base font-bold text-ink">{fillLtr(builder.multi.designN, { n })}</h3>
+          <h3 id={`size-title-${n}`} className={typeCls.h3}>{fillLtr(builder.multi.designN, { n })}</h3>
           {r.design ? (
             <Ltr className="block truncate text-xs text-ink-muted">{r.design.file.name}</Ltr>
           ) : (
@@ -110,7 +111,7 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
           {max && <p className="text-sm text-ink-muted">{fillLtr(builder.size.maxHint, { max })}</p>}
           <div id={ids.msg} aria-live="polite">
             {error && (
-              <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{error}</span>
               </p>
@@ -120,12 +121,12 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
             <div className="space-y-2">
               <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: r.dpi })}</p>
               {r.dpiState === 'warn' && (
-                <p role="status" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+                <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
                   {builder.size.dpiWarn}
                 </p>
               )}
               {r.dpiState === 'block' && (
-                <p role="alert" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+                <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
                   {builder.size.dpiBlock}
                 </p>
               )}
@@ -133,6 +134,6 @@ function DesignSizeRow({ b, r, isCircle }: { b: BuilderApi; r: DesignRow; isCirc
           )}
         </>
       )}
-    </li>
+    </Card>
   );
 }

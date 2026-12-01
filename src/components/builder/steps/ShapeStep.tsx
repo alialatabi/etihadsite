@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { Check, Circle, Shapes, Square } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { choiceCls, typeCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import type { Corners, Shape } from '@/lib/types';
 import { nextRadioIndex, radioTabIndex } from '../radio-nav';
@@ -46,24 +47,24 @@ export function ShapeStep({ b }: { b: BuilderApi }) {
               tabIndex={radioTabIndex(i, selectedIndex)}
               onClick={() => b.setShape(id)}
               className={cn(
-                'relative flex min-h-11 items-center gap-4 rounded-[2px] border-2 bg-white p-4 text-start shadow-paper outline-none transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-col sm:items-start sm:gap-3',
-                selected ? 'border-ink ring-[3px] ring-ink/15' : 'border-ink/20 hover:border-ink/50',
+                choiceCls(selected),
+                'flex min-h-11 items-center gap-4 p-4 text-start focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-col sm:items-start sm:gap-3 md:p-4',
               )}
             >
               <span
                 className={cn(
-                  'flex size-14 shrink-0 items-center justify-center rounded-[2px]',
-                  selected ? 'bg-ink text-paper' : 'bg-news text-ink',
+                  'flex size-14 shrink-0 items-center justify-center rounded-xl',
+                  selected ? 'bg-ink text-white' : 'bg-ground text-ink',
                 )}
               >
                 <Icon className="size-7" aria-hidden />
               </span>
               <span className="min-w-0 pe-7 sm:pe-0">
-                <span className="block text-lg font-bold text-ink">{label}</span>
+                <span className={cn(typeCls.h3, 'block')}>{label}</span>
                 <span className="mt-1 block text-sm leading-relaxed text-ink-muted">{hintFor(id, hint)}</span>
               </span>
               {selected && (
-                <span aria-hidden className="absolute end-2 top-2 flex size-6 items-center justify-center rounded-[50%] bg-ink text-paper">
+                <span aria-hidden className="absolute end-2 top-2 flex size-6 items-center justify-center rounded-[50%] bg-ink text-white">
                   <Check className="size-4" strokeWidth={3} aria-hidden />
                 </span>
               )}
@@ -73,9 +74,9 @@ export function ShapeStep({ b }: { b: BuilderApi }) {
       </div>
 
       {b.shape === 'rect' && (
-        <fieldset className="rounded-[2px] border border-ink/20 bg-white p-4 shadow-paper">
-          <legend className="px-1 text-sm font-bold text-ink">{builder.shape.corners}</legend>
-          <RadioGroup value={b.corners} onValueChange={(v) => b.setCorners(v as Corners)} className="mt-1 gap-3 sm:grid-cols-2">
+        <fieldset className="min-w-0 border-0 p-0">
+          <legend className="mb-2 text-sm font-bold text-ink">{builder.shape.corners}</legend>
+          <RadioGroup value={b.corners} onValueChange={(v) => b.setCorners(v as Corners)} className="mt-1 gap-3 rounded-xl bg-ground p-4 sm:grid-cols-2">
             {(
               [
                 ['rounded', builder.shape.rounded, builder.shape.roundedHint],
@@ -85,10 +86,7 @@ export function ShapeStep({ b }: { b: BuilderApi }) {
               <label
                 key={id}
                 htmlFor={`corners-${id}`}
-                className={cn(
-                  'flex min-h-11 cursor-pointer items-start gap-3 rounded-[2px] border-2 p-3',
-                  b.corners === id ? 'border-ink ring-[3px] ring-ink/15' : 'border-ink/20',
-                )}
+                className={cn(choiceCls(b.corners === id), 'flex min-h-11 items-start gap-3 p-4 md:p-4')}
               >
                 <RadioGroupItem id={`corners-${id}`} value={id} className="mt-1" />
                 <span>

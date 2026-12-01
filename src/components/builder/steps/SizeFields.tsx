@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Lock, LockOpen, TriangleAlert } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { fillLtr } from '@/components/fill-ltr';
+import { fieldCls } from '@/components/curves';
 import { cn } from '@/lib/utils';
 import { safeFormatCm, safeParseCm } from '../safe';
 import { SizeField } from '../SizeField';
@@ -53,15 +54,17 @@ export function LockToggle({ lock }: { lock: SizeLockButton }) {
       aria-pressed={lock.locked}
       aria-label={lock.locked ? builder.size.lockOn : builder.size.lockOff}
       className={cn(
-        'flex size-12 shrink-0 items-center justify-center self-center rounded-[2px] border transition-colors sm:self-end',
+        'flex size-12 shrink-0 items-center justify-center self-center rounded-[50%] transition-colors sm:self-end',
         'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
-        lock.locked ? 'border-ink bg-ink text-paper' : 'border-ink/40 bg-white text-ink hover:bg-brand-tint',
+        lock.locked ? 'bg-ink text-white' : 'border border-ink/15 bg-white text-ink hover:bg-ground',
       )}
     >
       <Icon className="size-5" aria-hidden />
     </button>
   );
 }
+
+const SIZE_INPUT = cn(fieldCls.input, 'text-center text-lg md:text-lg');
 
 /** The width and height boxes of one design (a circle has only the diameter). */
 export function SizeInputs({
@@ -90,12 +93,12 @@ export function SizeInputs({
   return (
     <div className="flex flex-col gap-4 sm:flex-row" {...(labelledBy ? { role: 'group', 'aria-labelledby': labelledBy } : {})}>
       {isCircle ? (
-        <SizeField id={ids.width} label={builder.size.diameter} value={widthText} onChange={onWidth} invalid={invalid} describedBy={ids.msg} inputClassName="h-12 rounded-[2px] bg-white text-center text-lg md:text-lg" />
+        <SizeField id={ids.width} label={builder.size.diameter} value={widthText} onChange={onWidth} invalid={invalid} describedBy={ids.msg} inputClassName={SIZE_INPUT} />
       ) : (
         <>
-          <SizeField id={ids.width} label={builder.size.width} value={widthText} onChange={onWidth} invalid={invalid} describedBy={ids.msg} inputClassName="h-12 rounded-[2px] bg-white text-center text-lg md:text-lg" />
+          <SizeField id={ids.width} label={builder.size.width} value={widthText} onChange={onWidth} invalid={invalid} describedBy={ids.msg} inputClassName={SIZE_INPUT} />
           {lock && <LockToggle lock={lock} />}
-          <SizeField id={ids.height} label={builder.size.height} value={heightText} onChange={onHeight} invalid={invalid} describedBy={ids.msg} inputClassName="h-12 rounded-[2px] bg-white text-center text-lg md:text-lg" />
+          <SizeField id={ids.height} label={builder.size.height} value={heightText} onChange={onHeight} invalid={invalid} describedBy={ids.msg} inputClassName={SIZE_INPUT} />
         </>
       )}
     </div>
@@ -127,7 +130,7 @@ export function SizeFields({ b, children, withLock }: { b: BuilderApi; children?
 
       <div id="size-msg" aria-live="polite">
         {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{error}</span>
           </p>

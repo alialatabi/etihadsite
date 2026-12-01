@@ -33,7 +33,7 @@ export function SizeStep({ b }: { b: BuilderApi }) {
       <TextWarningNote warning={textWarn} />
 
       {shrunk && !error && (
-        <p role="status" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+        <p role="status" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-ink">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>{builder.ai.shrinkWarning}</span>
         </p>
@@ -43,12 +43,12 @@ export function SizeStep({ b }: { b: BuilderApi }) {
         <div className="space-y-2">
           <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: b.dpi })}</p>
           {b.dpiState === 'warn' && (
-            <p role="status" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+            <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
               {builder.size.dpiWarn}
             </p>
           )}
           {b.dpiState === 'block' && (
-            <p role="alert" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+            <p role="alert" className="rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
               {builder.size.dpiBlock}
             </p>
           )}

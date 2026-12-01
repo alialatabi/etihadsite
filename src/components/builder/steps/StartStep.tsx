@@ -4,7 +4,8 @@ import { useRef } from 'react';
 import { Eye, ImagePlus, LoaderCircle, Sparkles, TriangleAlert, Upload, X } from 'lucide-react';
 import { builder } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
-import { ctaCls } from '@/components/collage';
+import { btnCls, ctaCls, fieldCls, typeCls } from '@/components/curves';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -30,7 +31,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
   return (
     <div className="space-y-6">
       <section aria-labelledby="start-shape" className="space-y-3">
-        <h3 id="start-shape" className="text-lg font-bold text-ink">
+        <h3 id="start-shape" className={typeCls.h3}>
           {builder.shape.title}
         </h3>
         <ShapeStep b={b} />
@@ -38,7 +39,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
 
       {b.shape && (
         <section aria-labelledby="start-size" className="space-y-3">
-          <h3 id="start-size" className="text-lg font-bold text-ink">
+          <h3 id="start-size" className={typeCls.h3}>
             {builder.size.title}
           </h3>
           <SizeFields b={b} />
@@ -50,17 +51,17 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
         ai.error === 'site_limit' ? (
           <AiLimitNotice whatsapp={b.settings.whatsapp} idea={b.idea} />
         ) : (
-          <p role="status" className="rounded-[2px] bg-news px-4 py-3 text-sm text-ink-soft">
+          <p role="status" className="rounded-xl bg-ground p-4 text-sm text-ink-soft">
             {builder.ai.unavailable}
           </p>
         )
       ) : (
         <section aria-labelledby="start-idea" className="space-y-4">
           <div className="space-y-2">
-            <Label id="start-idea" htmlFor="ai-idea" className="text-lg font-bold text-ink">
+            <Label id="start-idea" htmlFor="ai-idea" className={typeCls.h3}>
               {builder.ai.ideaLabel}
             </Label>
-            <p id="ai-idea-hint" className="text-sm text-ink-muted">
+            <p id="ai-idea-hint" className={fieldCls.hint}>
               {builder.ai.ideaHint}
             </p>
             <Textarea
@@ -70,7 +71,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
               onChange={(e) => ai.onIdeaChange(e.target.value)}
               aria-describedby="ai-idea-hint ai-idea-count"
               rows={4}
-              className="min-h-28 rounded-[2px] border-input bg-white text-base md:text-base"
+              className={cn(fieldCls.textarea, 'min-h-28')}
             />
             <p id="ai-idea-count" className="text-end text-xs text-ink-muted">
               <Ltr>
@@ -80,7 +81,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
           </div>
 
           <div className="space-y-2">
-            <p id="ai-refs-caption" className="text-sm font-medium text-ink">
+            <p id="ai-refs-caption" className={fieldCls.label}>
               {builder.ai.refs}
             </p>
             <input
@@ -101,7 +102,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
             <div className="flex flex-wrap items-center gap-3">
               {ai.refs.map((r) => (
                 <div key={r.key} className="relative size-20">
-                  <div className="size-full overflow-hidden rounded-[2px] border border-ink/20 bg-news">
+                  <div className="size-full overflow-hidden rounded-xl bg-ground ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview */}
                     <img src={r.previewUrl} alt="" className="size-full object-cover" />
                   </div>
@@ -112,7 +113,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
                     onClick={() => ai.removeRef(r.key)}
                     className="group absolute -end-3 -top-3 flex size-11 items-center justify-center rounded-[50%] outline-none"
                   >
-                    <span className="flex size-7 items-center justify-center rounded-[50%] border border-ink/30 bg-white text-ink shadow-paper group-focus-visible:outline-solid group-focus-visible:outline-[3px] group-focus-visible:outline-offset-2 group-focus-visible:outline-ink">
+                    <span className="flex size-7 items-center justify-center rounded-[50%] bg-white text-ink shadow-float ring-1 ring-line group-focus-visible:outline-solid group-focus-visible:outline-[3px] group-focus-visible:outline-offset-2 group-focus-visible:outline-ink">
                       <X className="size-4" aria-hidden />
                     </span>
                   </button>
@@ -123,7 +124,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
                   type="button"
                   variant="outline"
                   aria-describedby="ai-refs-caption"
-                  className="h-20 min-w-20 flex-col gap-1 rounded-[2px] border-ink/30 bg-white px-3 text-ink hover:bg-news"
+                  className="h-20 min-w-20 flex-col gap-1 rounded-xl border-0 bg-white px-3 text-ink ring-1 ring-line hover:bg-ground hover:text-ink focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
                   onClick={() => refInput.current?.click()}
                 >
                   <ImagePlus className="size-6" aria-hidden />
@@ -134,7 +135,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
           </div>
 
           {ai.refRejected && (
-            <p role="status" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+            <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
               {builder.ai.refRejected}
             </p>
           )}
@@ -143,7 +144,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
             (isAiLimitError(ai.error!) ? (
               <AiLimitNotice whatsapp={b.settings.whatsapp} idea={b.idea} />
             ) : (
-              <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{aiErrorMessage(ai.error!)}</span>
               </p>
@@ -155,7 +156,7 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
                 type="button"
                 disabled={ai.block !== null}
                 onClick={() => void ai.review()}
-                className={`${ctaCls('md')} w-full sm:w-auto`}
+                className={cn(ctaCls('md'), 'w-full sm:w-auto')}
               >
                 {ai.briefing ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <Sparkles className="size-5" aria-hidden />}
                 {builder.ai.generate}
@@ -177,14 +178,14 @@ export function StartStep({ b, ai }: { b: BuilderApi; ai: AiDesignApi }) {
             b.startAi(); // after «عندي تصميم جاهز» the design step would show the upload instead
             b.showDesignStep();
           }}
-          className="h-12 w-full rounded-[2px] border-ink/30 bg-white px-5 text-base text-ink hover:bg-news sm:w-auto"
+          className={cn(btnCls('outline'), 'w-full sm:w-auto')}
         >
           <Eye className="size-5" aria-hidden />
           {builder.ai.viewResult}
         </Button>
       )}
 
-      <Button type="button" variant="outline" disabled={!b.shape} onClick={b.chooseUpload} className="mt-2 h-12 w-full rounded-[2px] border-ink/30 bg-white px-5 text-base text-ink hover:bg-news sm:w-auto">
+      <Button type="button" variant="outline" disabled={!b.shape} onClick={b.chooseUpload} className={cn(btnCls('outline'), 'mt-2 w-full sm:w-auto')}>
         <Upload className="size-5" aria-hidden />
         {builder.ai.readyDesign}
       </Button>
