@@ -23,6 +23,7 @@ import type {
   AiUsageRow,
   AnalyticsEvent,
   CustomerRecord,
+  OrderListFilter,
   OrderRecord,
   ShopSettings,
   StaffAccountRecord,
@@ -40,6 +41,7 @@ import {
   uploadPath,
 } from "./paths";
 import { LEAD_PHONE_RE, matchesGenerationFilter, phoneDigitsOf, resolveGenerationFilter } from "./generation-filter";
+import { matchesOrderFilter, resolveOrderFilter } from "./order-filter";
 import { purgeBounds } from "./purge-rules";
 import { parseStoredSettings } from "./settings-schema";
 import { StaffStorageError } from "./staff-errors";
@@ -229,6 +231,23 @@ export class LocalStorage implements StorageAdapter {
       return t >= from && t < to;
     });
     return inRange.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || cmp(a.orderId, b.orderId));
+  }
+
+  /** Same predicate and order as the Supabase adapter (created_at desc, order_id desc); every order file is read, the page is cut in memory. */
+  async listOrdersPage(q: { limit: number; offset: number } & OrderListFilter): Promise<{ rows: OrderRecord[]; total: number }> {
+    const resolved = resolveOrderFilter(q); // reads only the filter keys
+    // An invalid filter value (or a search that can match nothing) is no rows, like the Supabase adapter.
+    if (!resolved) return { rows: [], total: 0 };
+    const time = (o: OrderRecord) => {
+      const t = Date.parse(o.createdAt);
+      return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
+    };
+    const list = (await this.listOrders())
+      .filter((o) => matchesOrderFilter(o, resolved))
+      .sort((a, b) => time(b) - time(a) || cmp(b.orderId, a.orderId));
+    const from = Number.isFinite(q.offset) ? Math.max(0, Math.floor(q.offset)) : 0;
+    const limit = Math.floor(q.limit);
+    return { rows: limit >= 1 ? list.slice(from, from + limit) : [], total: list.length };
   }
 
   async updateOrder(

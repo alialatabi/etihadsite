@@ -795,6 +795,13 @@ export interface StorageAdapter {
    * Used by the weekly accounts page.
    */
   listOrdersBetween(fromIso: string, toIso: string): Promise<OrderRecord[]>;
+  /**
+   * One page of the admin orders list, filtered and counted in storage (see OrderListFilter), newest first
+   * (createdAt, then orderId, both descending, so paging is stable when two orders share a createdAt).
+   * `total` counts every match, not only this page; a page past the end is `rows: []` with the exact total;
+   * `limit: 0` is the count alone. An invalid filter value is no rows (and no request).
+   */
+  listOrdersPage(q: { limit: number; offset: number } & OrderListFilter): Promise<{ rows: OrderRecord[]; total: number }>;
   updateOrder(orderId: string, patch: Partial<Pick<OrderRecord, 'status' | 'notified'>>): Promise<OrderRecord | null>;
 
   /** Returns defaults merged with whatever the owner saved. */
@@ -952,6 +959,30 @@ export interface AiGenerationFilter {
    * order number). Empty text and no orderIds = no rows.
    */
   search?: { text: string; orderIds: string[] };
+}
+
+/**
+ * Filters of the admin orders list (all optional, combined with AND). Adapters validate every value; an invalid
+ * one (or a search without a single letter or digit) is no rows, never an error and never the whole list.
+ */
+export interface OrderListFilter {
+  /**
+   * Free text: matches the customer name and the order number (Arabic letter variants and the three digit scripts
+   * are equivalent, case-insensitive substring), and the phone when the text is phone-like (0770… / +964… / ٠٧٧٠…).
+   * `undefined` = no search; a text with no letter and no digit (including '') matches nothing, so callers drop
+   * an empty search box before building the filter.
+   */
+  search?: string;
+  status?: OrderStatus;
+  /** createdAt ≥ since (strict ISO 8601 with a zone). */
+  since?: string;
+  /** createdAt < until (strict ISO 8601 with a zone). */
+  until?: string;
+  material?: Material;
+  /** One of the site's governorate names (src/content/ar/governorates.ts), exact. */
+  governorate?: string;
+  /** 'sent' = notified.telegram is 'sent'; 'unsent' = anything else (failed, skipped, absent). */
+  telegram?: 'sent' | 'unsent';
 }
 
 export interface AiGenerationRecord {

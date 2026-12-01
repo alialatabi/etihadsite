@@ -31,6 +31,7 @@ import type {
   AiUsageRow,
   AnalyticsEvent,
   CustomerRecord,
+  OrderListFilter,
   OrderRecord,
   ShopSettings,
   StaffAccountRecord,
@@ -48,6 +49,7 @@ import {
   withoutPhone,
   type ResolvedGenerationFilter,
 } from './generation-filter';
+import { orderFilterQuery, resolveOrderFilter } from './order-filter';
 import { purgeBounds } from './purge-rules';
 import { parseStoredSettings } from './settings-schema';
 import { STAFF_PHONE_RE, StaffStorageError } from './staff-errors';
@@ -545,6 +547,39 @@ export class SupabaseStorage implements StorageAdapter {
       untilEmpty: true,
       map: (r) => r.record as OrderRecord,
     });
+  }
+
+  /**
+   * One filtered page of the admin orders list: Range + exact count in one request, newest first with an order_id
+   * tie-break (stable paging). A page past the end (416) is empty with the exact total. An invalid filter value, or a
+   * search that can match nothing, is an empty page with no request. See order-filter.ts for the PostgREST parameters.
+   */
+  async listOrdersPage(q: { limit: number; offset: number } & OrderListFilter): Promise<{ rows: OrderRecord[]; total: number }> {
+    const from = Number.isFinite(q.offset) ? Math.max(0, Math.floor(q.offset)) : 0;
+    const limit = Math.floor(q.limit);
+    const resolved = resolveOrderFilter(q); // reads only the filter keys
+    if (!resolved) return { rows: [], total: 0 };
+    const filter = orderFilterQuery(resolved);
+    if (!(limit >= 1)) {
+      // An empty page, but still with the exact total (PostgREST `limit=0` answers `[]` with Content-Range */total).
+      const res = await this.req(`/rest/v1/orders?select=order_id&limit=0${filter}`, {
+        headers: { Prefer: 'count=exact' },
+        timeoutMs: OBJECT_TIMEOUT_MS,
+      });
+      return { rows: [], total: totalFromContentRange(res) };
+    }
+    const res = await this.req(`/rest/v1/orders?select=record&order=created_at.desc,order_id.desc${filter}`, {
+      headers: { Range: `${from}-${from + limit - 1}`, 'Range-Unit': 'items', Prefer: 'count=exact' },
+      allowStatus: 416,
+      timeoutMs: OBJECT_TIMEOUT_MS,
+    });
+    const total = totalFromContentRange(res);
+    if (res.status === 416) {
+      await res.body?.cancel(); // body not read: release the connection
+      return { rows: [], total };
+    }
+    const rows = (await res.json()) as { record: OrderRecord }[];
+    return { rows: rows.map((r) => r.record), total };
   }
 
   /** Atomic merge in Postgres (rpc patch_order: record = record || patch). */
