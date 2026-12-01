@@ -20,6 +20,30 @@ const render = (messages: WhatsappMessage[], o: PickerOrder = order) =>
 const hrefs = (out: string) => [...out.matchAll(/href="([^"]*)"/g)].map((m) => (m[1] ?? '').replace(/&amp;/g, '&'));
 
 describe('PickerChoices', () => {
+  it('the filled text is line-clamped: `block` would cancel line-clamp (display: -webkit-box) in the built CSS', () => {
+    const out = render([{ name: 'ترحيب', text: 'هلا' }]);
+    const span = /<span class="([^"]*line-clamp-3[^"]*)"/.exec(out)?.[1] ?? '';
+    expect(span).toContain('line-clamp-3');
+    expect(span.split(/\s+/)).not.toContain('block');
+    expect(span.split(/\s+/)).not.toContain('inline');
+  });
+
+  it('a link or a long word in a name or text breaks instead of widening the dialog', () => {
+    const out = render([{ name: 'ترحيب', text: 'https://maps.app.goo.gl/AbCdEfGhIjKlMnOp' }]);
+    expect(out.match(/\[overflow-wrap:anywhere\]/g)).toHaveLength(2);
+    expect(/^<div class="([^"]*)"/.exec(out)?.[1] ?? '').toContain('min-h-0');
+  });
+
+  it('only the message list scrolls: the plain-chat link comes after it and does not shrink', () => {
+    const out = render([{ name: 'a', text: 'b' }]);
+    const list = /<ul class="([^"]*)"/.exec(out)?.[1] ?? '';
+    expect(list).toContain('overflow-y-auto');
+    expect(list).toContain('min-h-0');
+    const bare = out.lastIndexOf('<a ');
+    expect(bare).toBeGreaterThan(out.indexOf('</ul>'));
+    expect(/class="([^"]*)"/.exec(out.slice(bare))?.[1] ?? '').toContain('shrink-0');
+  });
+
   it('each message links to the customer chat with its text filled, in a new tab', () => {
     const out = render([
       { name: 'ترحيب', text: 'هلا {الاسم}، طلبك {رقم الطلب}' },

@@ -8,6 +8,11 @@ vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
 vi.mock('@/lib/storage', () => ({ getStorage: () => ({ listOrders: async () => orders }) }));
 vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ retentionDays: 30 }) }));
 vi.mock('@/components/admin/SheetPdfPreview', () => ({ SheetPdfPreview: () => null }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  // OrderStatusControl refreshes the router after a failed save; static markup has no app router mounted.
+  useRouter: () => ({ refresh() {} }),
+}));
 
 import OrdersPage from '@/app/admin/page';
 import { admin } from '@/content/ar';

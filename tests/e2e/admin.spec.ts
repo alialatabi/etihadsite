@@ -124,14 +124,42 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   await save();
   for (const id of marginIds) await expect(page.locator(id)).toHaveValue('3');
 
-  // WhatsApp messages: write one in settings, then pick it in the dialog of the order card, then delete it.
+  // WhatsApp messages: write one in settings (the token inserted by its button), pick it in the dialog of the order
+  // card, check the stale-tab rule, then delete what this run added.
   const msgName = `e2e-ترحيب-${Date.now().toString(36)}`; // unique per run: a run that dies after saving cannot trip the duplicate-name rule next time
+  const msg2Name = `${msgName}-2`;
   await page.goto('/admin/settings');
   const panel = page.locator('#whatsapp-messages');
   await panel.getByRole('button', { name: whatsapp.add }).click();
+  await expect(panel.getByLabel(whatsapp.name).last()).toBeFocused();
   await panel.getByLabel(whatsapp.name).last().fill(msgName);
-  await panel.getByLabel(whatsapp.text).last().fill(`طلبك ${whatsapp.tokens.orderNo}`);
+  const textBox = panel.getByLabel(whatsapp.text).last();
+  await textBox.fill('طلبك جاهز');
+  // The caret is set by script (the text is RTL, arrow keys would depend on the direction), then the BUTTON inserts the token there.
+  await textBox.evaluate((el) => {
+    const area = el as HTMLTextAreaElement;
+    area.focus();
+    area.setSelectionRange(5, 5);
+  });
+  await panel.getByRole('button', { name: whatsapp.tokens.orderNo }).last().click();
+  await expect(textBox).toHaveValue(`طلبك ${whatsapp.tokens.orderNo}جاهز`);
+  await expect(textBox).toBeFocused();
+  expect(await textBox.evaluate((el) => (el as HTMLTextAreaElement).selectionStart)).toBe(5 + whatsapp.tokens.orderNo.length);
+
+  // A second message with the same name is blocked in the browser: nothing is submitted.
+  await panel.getByRole('button', { name: whatsapp.add }).click();
+  const dupName = panel.getByLabel(whatsapp.name).last();
+  await dupName.fill(msgName);
+  await panel.getByLabel(whatsapp.text).last().fill('x');
+  expect(await dupName.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(whatsapp.errors.duplicate);
+  await page.getByRole('button', { name: admin.settings.save, exact: true }).click();
+  await expect(page.getByText(admin.settings.saved)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/saved=/);
+  // Removing it puts focus on the add button.
+  await panel.getByRole('button', { name: new RegExp(whatsapp.remove) }).last().click();
+  await expect(panel.getByRole('button', { name: whatsapp.add })).toBeFocused();
   await save();
+
   await page.goto('/admin');
   const listCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: displayNo }) });
   await listCard.getByRole('button', { name: whatsapp.send }).click();
@@ -142,10 +170,39 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   await expect(pick).toHaveAttribute('target', '_blank');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Stale tab: B is opened first; A then adds a message; B only changes the delivery fee and saves TWICE
+  // without reloading. The message written in A must survive both saves (an untouched list is not submitted).
+  const tabB = await page.context().newPage();
+  await tabB.goto('/admin/settings');
   await page.goto('/admin/settings');
-  await page.locator('#whatsapp-messages').getByRole('button', { name: new RegExp(whatsapp.remove) }).last().click();
+  await page.locator('#whatsapp-messages').getByRole('button', { name: whatsapp.add }).click();
+  await page.locator('#whatsapp-messages').getByLabel(whatsapp.name).last().fill(msg2Name);
+  await page.locator('#whatsapp-messages').getByLabel(whatsapp.text).last().fill('رسالة ثانية');
+  await save();
+  for (const fee of ['5001', '5002']) {
+    await tabB.getByLabel(admin.settings.deliveryFee).fill(fee);
+    // The second save happens while the first one's notice is still shown, so wait for the request itself.
+    await Promise.all([
+      tabB.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/admin/settings')),
+      tabB.getByRole('button', { name: admin.settings.save, exact: true }).click(),
+    ]);
+    await expect(tabB.getByText(admin.settings.saved)).toBeVisible();
+    await page.goto('/admin/settings');
+    await expect(page.locator('#whatsapp-messages input[name="whatsappMessages"]')).toHaveValue(new RegExp(msg2Name));
+    await expect(page.getByLabel(admin.settings.deliveryFee)).toHaveValue(fee);
+  }
+  await tabB.close();
+
+  // Delete down to what was there before (the list may end up empty): this still saves, and fixes the fee.
+  await page.getByLabel(admin.settings.deliveryFee).fill('5000');
+  const remove = page.locator('#whatsapp-messages').getByRole('button', { name: new RegExp(whatsapp.remove) });
+  await remove.last().click();
+  await remove.last().click();
   await save();
   // Gone from the stored list (others the owner or an earlier run saved are not ours to judge).
-  await expect(page.locator('#whatsapp-messages input[name="whatsappMessages"]')).not.toHaveValue(new RegExp(msgName));
+  const stored = page.locator('#whatsapp-messages input[name="whatsappMessages"]');
+  await expect(stored).not.toHaveValue(new RegExp(msgName));
+  await expect(page.getByLabel(admin.settings.deliveryFee)).toHaveValue('5000');
   });
 });

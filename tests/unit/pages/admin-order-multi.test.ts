@@ -10,7 +10,11 @@ vi.mock('@/lib/storage', () => ({
 }));
 vi.mock('@/lib/settings', () => ({ getSettings: async () => ({ retentionDays: 3650 }) }));
 vi.mock('@/components/admin/SheetPdfPreview', () => ({ SheetPdfPreview: () => null }));
-vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('notFound'); } }));
+vi.mock('next/navigation', () => ({
+  notFound: () => { throw new Error('notFound'); },
+  // OrderStatusControl refreshes the router after a failed save; static markup has no app router mounted.
+  useRouter: () => ({ refresh() {} }),
+}));
 vi.mock('@/app/admin/orders/[orderId]/StatusForm', () => ({ StatusForm: () => null }));
 
 import OrdersPage from '@/app/admin/page';

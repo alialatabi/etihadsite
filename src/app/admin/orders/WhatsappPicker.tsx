@@ -32,6 +32,8 @@ const CHOICE = cn(
  * The list inside the dialog: one link per saved message (its text filled for THIS order, built only
  * now that the dialog is open for it), then the chat without a message. With no saved messages it says so
  * and points to the settings section. Plain links with `target="_blank"`: WhatsApp opens on the customer's chat.
+ * Only the message list scrolls (the title row with the close button above and the plain-chat link below stay in
+ * view); long words and links in a message break instead of widening the dialog.
  */
 export function PickerChoices({
   messages,
@@ -44,7 +46,7 @@ export function PickerChoices({
   onChoose: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-col gap-3">
       {messages.length === 0 ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-[15px] leading-normal text-ink-soft">{whatsapp.dialog.empty}</p>
@@ -57,7 +59,7 @@ export function PickerChoices({
           </Link>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="-mx-3 -my-1.5 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-3 py-1.5">
           {messages.map((m) => {
             const filled = fillWhatsappMessage(m.text, {
               name: order.name,
@@ -65,7 +67,7 @@ export function PickerChoices({
               totalIqd: order.totalIqd,
             });
             return (
-              <li key={m.name}>
+              <li key={m.name} className="shrink-0">
                 <a
                   href={whatsappUrl(order.phone, filled)}
                   target="_blank"
@@ -73,8 +75,8 @@ export function PickerChoices({
                   onClick={onChoose}
                   className={CHOICE}
                 >
-                  <span className="block text-[16px] font-bold text-ink">{m.name}</span>
-                  <span className="mt-1 line-clamp-3 block whitespace-pre-line text-[15px] leading-normal text-ink-soft">
+                  <span className="block text-[16px] font-bold text-ink [overflow-wrap:anywhere]">{m.name}</span>
+                  <span className="mt-1 line-clamp-3 whitespace-pre-line text-[15px] leading-normal text-ink-soft [overflow-wrap:anywhere]">
                     {filled}
                   </span>
                 </a>
@@ -88,7 +90,7 @@ export function PickerChoices({
         target="_blank"
         rel="noopener noreferrer"
         onClick={onChoose}
-        className={cn(btn.outline, 'w-full')}
+        className={cn(btn.outline, 'w-full shrink-0')}
       >
         <MessageCircle aria-hidden className="size-5" />
         {whatsapp.dialog.noMessage}
@@ -136,9 +138,9 @@ export function WhatsappPickerProvider({
           dir="rtl"
           showCloseButton={false}
           finalFocus={triggerRef}
-          className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto rounded-2xl p-6 shadow-raised ring-0 squircle sm:max-w-md"
+          className="flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-hidden rounded-2xl p-6 shadow-raised ring-0 squircle sm:max-w-md"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex shrink-0 items-start justify-between gap-3">
             <DialogTitle className={typeCls.h3}>{whatsapp.dialog.title}</DialogTitle>
             <DialogClose className={cn(iconBtnCls('ghost'), 'shrink-0')}>
               <X aria-hidden className="size-5" />

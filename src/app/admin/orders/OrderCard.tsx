@@ -60,14 +60,14 @@ export function OrderCard({ o, pdfPurged }: { o: OrderRecord; pdfPurged: boolean
       </header>
 
       <div className="flex flex-col">
-        <p className="text-[16px] font-semibold leading-normal text-ink">{o.customer.name || c.noName}</p>
+        <p className="break-words text-[16px] font-semibold leading-normal text-ink">{o.customer.name || c.noName}</p>
         <a
           href={`tel:+${phone}`}
           className={cn('inline-flex min-h-11 items-center self-start font-medium text-ink underline-offset-4 hover:underline', FOCUS)}
         >
           <Ltr>+{phone}</Ltr>
         </a>
-        <p className="text-[14px] leading-[1.4] text-ink-soft">{o.customer.governorate}</p>
+        <p className="break-words text-[14px] leading-[1.4] text-ink-soft">{o.customer.governorate}</p>
       </div>
 
       <dl className={cn(PANEL, 'grid grid-cols-2 gap-x-4 gap-y-3')}>

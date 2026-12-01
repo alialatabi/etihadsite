@@ -13,28 +13,36 @@ import { whatsapp } from '@/content/ar/whatsapp';
 import { MAX_WHATSAPP_MESSAGES, WHATSAPP_NAME_MAX, WHATSAPP_TEXT_MAX } from '@/lib/storage/settings-limits';
 import type { WhatsappMessage } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-/** One editable row. `key` is stable (never the index), so removing a row keeps the others' typing and focus. */
-interface Row {
-  key: number;
-  name: string;
-  text: string;
-}
+import { nextRowKey, snapshot, toRows, type Row } from './whatsapp-rows';
 
 /** What to do with focus once the next render is on screen. */
 type Pending = { kind: 'name'; key: number } | { kind: 'add' } | { kind: 'caret'; key: number; pos: number };
 
 const TOKENS = [whatsapp.tokens.name, whatsapp.tokens.orderNo, whatsapp.tokens.total] as const;
 
+/** Bottom scroll margin: under 640px the sticky save bar (about 70px) would otherwise cover a field that focus() leaves in place. `html` already pads the top. */
+const CLEAR_BAR = 'scroll-mb-24 sm:scroll-mb-0';
+
 /**
  * The «رسائل الواتساب» section of the settings form. The rows are controlled state; the form carries them in ONE
- * hidden field, `whatsappMessages`, a JSON `[{ name, text }]` that parseSettingsForm reads. Validation that the
+ * hidden field, `whatsappMessages`, a JSON `[{ name, text }]` that parseSettingsForm reads, and ONLY once the owner
+ * has edited the list: an untouched list is not sent (the field is disabled), and parseSettingsForm then keeps what
+ * is stored. Otherwise a tab opened earlier would overwrite messages written since, on any unrelated save.
+ * `base` is the stored list the rows were loaded from. State survives the redirect after a save (same route, only
+ * `?saved=1`), so when `initial` changes and the rows were not edited, the rows follow it (adjusting state during
+ * render, not a remount, so text typed meanwhile is kept). Validation that the
  * browser can do (required, lengths, blank and duplicate names) is done with the native constraint API, so a
  * mistake is shown before the request and a server error never resets the other fields.
  */
 export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] }) {
-  const [rows, setRows] = useState<Row[]>(() => initial.map((m, i) => ({ key: i, name: m.name, text: m.text })));
-  const nextKey = useRef(initial.length);
+  const [rows, setRows] = useState<Row[]>(() => toRows(initial));
+  const stored = snapshot(initial);
+  const [base, setBase] = useState(stored);
+  const dirty = snapshot(rows) !== base;
+  if (stored !== base) {
+    setBase(stored);
+    if (!dirty) setRows(toRows(initial));
+  }
   const nameEls = useRef(new Map<number, HTMLInputElement>());
   const textEls = useRef(new Map<number, HTMLTextAreaElement>());
   const addEl = useRef<HTMLButtonElement | null>(null);
@@ -44,7 +52,8 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
   const add = () => {
-    const key = nextKey.current++;
+    // Keys of the rows now on screen, never a counter kept in a ref: the rows can be replaced by a resync.
+    const key = nextRowKey(rows);
     pending.current = { kind: 'name', key };
     setRows((all) => (all.length >= MAX_WHATSAPP_MESSAGES ? all : [...all, { key, name: '', text: '' }]));
   };
@@ -97,7 +106,12 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
   return (
     <div id="whatsapp-messages" className="scroll-mt-32">
       <Panel title={whatsapp.title} description={whatsapp.hint} bodyClassName="flex flex-col gap-4">
-        <input type="hidden" name="whatsappMessages" value={JSON.stringify(rows.map(({ name, text }) => ({ name, text })))} />
+        <input
+          type="hidden"
+          name="whatsappMessages"
+          disabled={!dirty}
+          value={JSON.stringify(rows.map(({ name, text }) => ({ name, text })))}
+        />
         {rows.length === 0 ? <p className={field.hint}>{whatsapp.empty}</p> : null}
         {rows.map((row, i) => (
           <div key={row.key} className="flex flex-col gap-3 rounded-xl bg-ground p-4">
@@ -121,7 +135,7 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
                   if (el) nameEls.current.set(row.key, el);
                   else nameEls.current.delete(row.key);
                 }}
-                className={cn(field.input, 'bg-white')}
+                className={cn(field.input, 'bg-white', CLEAR_BAR)}
                 value={row.name}
                 maxLength={WHATSAPP_NAME_MAX}
                 required
@@ -130,7 +144,11 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor={`wa-text-${row.key}`} className={field.label}>{whatsapp.text}</Label>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label={`${whatsapp.insert} ${fill(whatsapp.messageN, { n: i + 1 })}`}
+                className="flex flex-wrap items-center gap-2"
+              >
                 <span className={field.hint}>{whatsapp.insert}</span>
                 {TOKENS.map((token) => (
                   <Button key={token} type="button" variant="outline" className={btn.outline} onClick={() => insert(row.key, token)}>
@@ -144,7 +162,7 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
                   if (el) textEls.current.set(row.key, el);
                   else textEls.current.delete(row.key);
                 }}
-                className={cn(field.textarea, 'min-h-28 bg-white')}
+                className={cn(field.textarea, 'min-h-28 bg-white', CLEAR_BAR)}
                 rows={4}
                 value={row.text}
                 maxLength={WHATSAPP_TEXT_MAX}
@@ -156,7 +174,7 @@ export function WhatsappMessagesPanel({ initial }: { initial: WhatsappMessage[] 
         ))}
         {rows.length < MAX_WHATSAPP_MESSAGES ? (
           <div>
-            <Button ref={addEl} type="button" variant="outline" className={btn.outline} onClick={add}>
+            <Button ref={addEl} type="button" variant="outline" className={cn(btn.outline, CLEAR_BAR)} onClick={add}>
               <Plus aria-hidden className="size-5" />
               {whatsapp.add}
             </Button>

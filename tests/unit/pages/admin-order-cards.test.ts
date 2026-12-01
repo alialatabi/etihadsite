@@ -11,11 +11,28 @@ import type { OrderRecord } from '@/lib/types';
 
 let orders: OrderRecord[] = [];
 let retentionDays = 3650;
+const picked = vi.hoisted(() => [] as unknown[]);
 vi.mock('@/lib/auth/guard', () => ({ requireAdmin: async () => undefined }));
 vi.mock('@/lib/storage', () => ({ getStorage: () => ({ listOrders: async () => orders }) }));
 vi.mock('@/lib/settings', () => ({
   getSettings: async () => ({ retentionDays, whatsappMessages: [{ name: 'ترحيب', text: 'هلا {الاسم}' }] }),
 }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  // OrderStatusControl refreshes the router after a failed save; static markup has no app router mounted.
+  useRouter: () => ({ refresh() {} }),
+}));
+// The button renders none of its order data, so record what the card hands it (the real button still renders).
+vi.mock('@/app/admin/orders/WhatsappPicker', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/app/admin/orders/WhatsappPicker')>();
+  return {
+    ...real,
+    WhatsappButton: (p: Parameters<typeof real.WhatsappButton>[0]) => {
+      picked.push(p.order);
+      return createElement(real.WhatsappButton, p);
+    },
+  };
+});
 vi.mock('@/components/admin/SheetPdfPreview', () => ({
   SheetPdfPreview: function SheetPdfPreview(p: { orderId: string; variant: string }) {
     return createElement('div', { 'data-preview': p.orderId, 'data-variant': p.variant });
@@ -36,6 +53,7 @@ vi.mock('@/components/ui/dialog', () => {
   };
 });
 
+import { formatBaghdad } from '@/app/admin/_lib';
 import OrdersPage from '@/app/admin/page';
 import { btn } from '@/components/admin/kit';
 import { admin, common, order } from '@/content/ar';
@@ -144,6 +162,48 @@ describe('orders list as cards', () => {
     expect(out).toContain(order.status.new);
   });
 
+  it('the header holds the status pill (following the order) and the date', async () => {
+    const stamp = '2026-11-20T10:00:00.000Z';
+    orders = [record(1, { createdAt: stamp }), record(2, { status: 'done', createdAt: stamp })];
+    const [a, b] = cards(await html());
+    const head = (c: string | undefined) => (c ?? '').slice((c ?? '').indexOf('<header'), (c ?? '').indexOf('</header>'));
+    expect(head(a)).toContain(order.status.new);
+    expect(head(a)).toContain(formatBaghdad(stamp));
+    // the status select also lists every label, so only the header says which one the order has
+    expect(head(b)).toContain(order.status.done);
+    expect(head(b)).not.toContain(order.status.new);
+  });
+
+  it('the WhatsApp button gets the phone, name, number and total of ITS order (legacy: no name, no total)', async () => {
+    orders = [record(1), record(2, { price: undefined, customer: { phone: '9647701234568', governorate: 'x', district: 'x', landmark: 'y' } })];
+    picked.length = 0;
+    await html();
+    expect(picked).toEqual([
+      { phone: '9647701234567', name: 'علي', orderNo: NO(1), totalIqd: 25000 },
+      { phone: '9647701234568', name: undefined, orderNo: NO(2), totalIqd: null },
+    ]);
+  });
+
+  it('every action of the order sits UNDER the preview (single and multi-design)', async () => {
+    orders = [record(1), multi(2)];
+    for (const c of cards(await html())) {
+      const p = c.indexOf('data-preview=');
+      expect(p).toBeGreaterThan(-1);
+      const after = [
+        whatsapp.send,
+        admin.orders.call,
+        whatsapp.details,
+        '/pdf"',
+        '/design',
+        `>${admin.orders.columns.telegram}</p>`,
+        '<select',
+        admin.orders.changeStatus,
+      ];
+      // indexOf gives -1 for a missing item, which fails too
+      for (const needle of after) expect(c.indexOf(needle, p), needle).toBeGreaterThan(p);
+    }
+  });
+
   it('a multi-design order says «N تصاميم» and has one download per design, no single-design link', async () => {
     orders = [multi(1)];
     const out = await html();
@@ -167,7 +227,7 @@ describe('orders list as cards', () => {
     const out = await html();
     expect(out).toContain(`/api/admin/files/${ids(1)}/pdf`);
     expect(out).toContain(admin.orders.downloadPdf);
-    expect(out).toContain(admin.orders.columns.telegram);
+    expect(out).toContain(`>${admin.orders.columns.telegram}</p>`);
     expect(out).toContain(admin.orders.telegramResend);
     // its own PDF download went: the card has one
     expect(out).not.toContain(admin.orders.telegramDownload);
@@ -186,6 +246,23 @@ describe('orders list as cards', () => {
     expect(out).toMatch(/<option[^>]*selected[^>]*>/);
     expect(out).not.toContain(btn.primary);
     expect(out).not.toContain('rounded-full');
+  });
+
+  it('the status select keeps its 48px height on a phone: flex-1 only from sm up (in a column it would set the HEIGHT)', async () => {
+    orders = [record(1)];
+    const cls = /<select[^>]*class="([^"]*)"/.exec(await html())?.[1] ?? '';
+    expect(cls.split(/\s+/)).toContain('sm:flex-1');
+    expect(cls.split(/\s+/)).not.toContain('flex-1');
+    expect(cls.split(/\s+/)).toContain('h-12');
+  });
+
+  it('a long unbroken name or governorate wraps instead of widening the page', async () => {
+    orders = [record(1, { customer: { name: 'x'.repeat(90), phone: '9647701234567', governorate: 'y'.repeat(55), district: 'x', landmark: 'y' } })];
+    const out = await html();
+    for (const word of ['x'.repeat(90), 'y'.repeat(55)]) {
+      const cls = new RegExp(`<p class="([^"]*)">${word}</p>`).exec(out)?.[1] ?? '';
+      expect(cls.split(/\s+/)).toContain('break-words');
+    }
   });
 
   it('no WhatsApp link opens from the card itself: the dialog does that', async () => {
