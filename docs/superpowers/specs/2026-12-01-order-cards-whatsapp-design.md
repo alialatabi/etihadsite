@@ -14,4 +14,4 @@
 - The dialog always also offers «محادثة بدون رسالة». With no saved messages it says so and links to the settings section.
 - Stored as `ShopSettings.whatsappMessages?: { name, text }[]` (optional, not in DEFAULT_SETTINGS; no migration). Removed by `toPublicSettings`. Saved by the same settings form and Save button; a form without the field keeps what is stored. Limits: 30 messages, name 60, text 1000, names unique.
 - One dialog for the whole page (not one per card); native `<select>` for status (1000 cards must stay light).
-- Non-goals: sending through the WhatsApp API, paging, changing the order page, reordering messages.
+- Non-goals: sending through the WhatsApp API, changing the order page, reordering messages.
