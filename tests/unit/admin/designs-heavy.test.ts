@@ -418,3 +418,21 @@ describe('buildIpEntries', () => {
     expect(e.lastAt).toBe('2026-12-02T08:30:00+00:00');
   });
 });
+
+describe('buildIpEntries: a failed try is not usage', () => {
+  it('a usage row given back to 0 makes no IP card, and does not move a linked IP\'s last activity', () => {
+    expect(buildIpEntries(inputs({ usageRows: [usage(KEY_A, TODAY, 0, { lastAt: '2026-12-02T01:00:00.000Z' })] }))).toEqual([]);
+    const [e] = buildIpEntries(
+      inputs({
+        leads: [lead(phone(1), { ips: [leadIp(KEY_A, '192.0.2.1', 1, '2026-12-01T08:00:00.000Z')] })],
+        usageRows: [usage(KEY_A, TODAY, 0, { lastAt: '2026-12-02T09:00:00.000Z' })],
+      }),
+    );
+    expect(e.lastAt).toBe('2026-12-01T08:00:00.000Z');
+  });
+
+  it('lead IPs and blocked IPs still list with no usage', () => {
+    const entries = buildIpEntries(inputs({ blocks: [block(KEY_C, '203.0.113.9')], usageRows: [usage(KEY_C, TODAY, 0)] }));
+    expect(entries.map((e) => e.ipKey)).toEqual([KEY_C]);
+  });
+});

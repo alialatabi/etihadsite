@@ -254,7 +254,8 @@ export function buildIpEntries(inp: HeavyInputs): IpEntry[] {
     }
   }
 
-  const usageRows = (inp.usageRows ?? []).filter((r) => r.kind === 'image' && r.ipKey !== '' && inWindow.has(r.day));
+  // A row a failed try gave back (count 0, the row stays) is not usage: it makes no card and moves no last activity.
+  const usageRows = (inp.usageRows ?? []).filter((r) => r.kind === 'image' && r.ipKey !== '' && r.count > 0 && inWindow.has(r.day));
   for (const r of usageRows) {
     const a = get(r.ipKey);
     seeText(a, r.ip, r.lastAt);

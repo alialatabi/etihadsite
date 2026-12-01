@@ -12,6 +12,7 @@ const store = vi.hoisted(() => ({
   hasUsage: true,
   aiListAllLeads: vi.fn(),
   aiListLeads: vi.fn(),
+  aiGetLead: vi.fn(),
   aiPhoneDays: vi.fn(),
   aiUsage: vi.fn(),
   aiListGenerations: vi.fn(),
@@ -36,7 +37,7 @@ vi.mock('@/lib/settings', () => ({
 vi.mock('@/lib/storage', () => ({
   getStorage: () => ({
     ...(store.hasAll ? { aiListAllLeads: store.aiListAllLeads } : {}),
-    ...(store.hasLeads ? { aiListLeads: store.aiListLeads } : {}),
+    ...(store.hasLeads ? { aiListLeads: store.aiListLeads, aiGetLead: store.aiGetLead } : {}),
     ...(store.hasDays ? { aiPhoneDays: store.aiPhoneDays } : {}),
     ...(store.hasUsage ? { aiUsage: store.aiUsage } : {}),
     aiListGenerations: store.aiListGenerations,
@@ -125,6 +126,7 @@ beforeEach(() => {
   redirect.mockClear();
   store.aiListAllLeads.mockReset().mockResolvedValue({ leads: [lead(), leadB(), leadC()], capped: false });
   store.aiListLeads.mockReset().mockResolvedValue([lead()]);
+  store.aiGetLead.mockReset().mockResolvedValue(null);
   store.aiPhoneDays.mockReset().mockResolvedValue([
     { phone: PHONE, day: TODAY, count: 5 },
     { phone: PHONE_B, day: '2026-12-01', count: 1 },
@@ -449,5 +451,165 @@ describe('DesignGrid phone on a card', () => {
     expect(html).not.toContain(d.card.phoneDesigns);
     expect(html).not.toContain(d.card.phone + ':');
     expect(spy.buttons.map((b) => b.order.phone)).toEqual(['9647700000009']);
+  });
+});
+
+describe('PhonesPage: review fixes', () => {
+  const PHONES_HREF = '/admin/designs/phones';
+
+  it('the clear link keeps the IP view (with a result count and in the no-result box)', async () => {
+    const withCount = await renderPhones({ view: 'ip', q: '192.0.2' });
+    expect(withCount).toContain(`href="${PHONES_HREF}?view=ip"`);
+    const none = await renderPhones({ view: 'ip', q: '203.0.113.99' });
+    expect(none).toContain(L.noResult);
+    expect(none).toContain(`href="${PHONES_HREF}?view=ip"`);
+    expect(await renderPhones({ q: '198.51' })).toContain(`href="${PHONES_HREF}"`);
+  });
+
+  describe('more leads than the cap', () => {
+    const OLD = '9647700000099';
+    const oldBlocked = () =>
+      lead({ phone: OLD, blocked: true, blockedAt: '2026-10-01T10:00:00.000Z', lastAt: '2026-10-01T10:00:00.000Z', ips: [] });
+    beforeEach(() => {
+      store.aiListAllLeads.mockResolvedValue({ leads: [lead(), leadB()], capped: true });
+      store.aiListLeads.mockResolvedValue([oldBlocked()]);
+      store.aiGetLead.mockResolvedValue(oldBlocked());
+    });
+
+    it('a phone typed in the search that is past the cap is looked up in storage and can be unblocked', async () => {
+      const html = await renderPhones({ q: '07700000099' });
+      expect(store.aiListLeads).toHaveBeenCalledWith({ limit: 500, search: '7700000099' });
+      expect(cards(html)).toHaveLength(1);
+      expect(html).toContain('0770 000 0099');
+      expect(html).toContain(p.unblockPhone);
+    });
+
+    it('the exact phone filter past the cap asks storage for that phone', async () => {
+      const html = await renderPhones({ phone: OLD });
+      expect(store.aiGetLead).toHaveBeenCalledWith(OLD);
+      expect(cards(html)).toHaveLength(1);
+      expect(html).toContain('0770 000 0099');
+    });
+
+    it('a lead found twice is listed once, and nothing is asked when the list is not capped or the text is no phone', async () => {
+      store.aiListLeads.mockResolvedValue([lead(), oldBlocked()]);
+      expect(cards(await renderPhones({ q: '0770' }))).toHaveLength(3);
+      store.aiListLeads.mockClear();
+      await renderPhones({ q: '2001:db8' });
+      await renderPhones({});
+      expect(store.aiListLeads).not.toHaveBeenCalled();
+      store.aiListAllLeads.mockResolvedValue({ leads: [lead()], capped: false });
+      await renderPhones({ q: '07700000099' });
+      expect(store.aiListLeads).not.toHaveBeenCalled();
+    });
+
+    it('a failing lookup keeps the list and prints no error or phone', async () => {
+      store.aiListLeads.mockRejectedValue(new Error(`boom ${OLD}`));
+      const html = await renderPhones({ q: '07700000099' });
+      expect(html).not.toContain('boom');
+      expect(html).toContain(L.noResult);
+    });
+  });
+
+  describe('the leads could not be read, or there are none', () => {
+    it('failed leads: the view links stay, and the IP view is reachable from the default page', async () => {
+      store.aiListAllLeads.mockRejectedValue(new Error('timeout'));
+      const html = await renderPhones();
+      expect(html).toContain(p.notReady);
+      expect(html).toContain('view=ip');
+      expect(html).toContain('name="q"');
+      const ipView = await renderPhones({ view: 'ip' });
+      expect(cards(ipView).length).toBeGreaterThan(0);
+    });
+
+    it('no leads but a used IP: the view links stay on the empty phone list; the empty text still shows', async () => {
+      store.aiListAllLeads.mockResolvedValue({ leads: [], capped: false });
+      const html = await renderPhones();
+      expect(html).toContain(p.empty);
+      expect(html).toContain('view=ip');
+    });
+
+    it('nothing at all (no leads, no IPs): no bar, just the empty text', async () => {
+      store.aiListAllLeads.mockResolvedValue({ leads: [], capped: false });
+      store.aiUsage.mockResolvedValue([]);
+      const html = await renderPhones();
+      expect(html).toContain(p.empty);
+      expect(html).not.toContain('name="q"');
+    });
+
+    it('failed leads: an IP card does not claim «no phone», and the links filter is ignored', async () => {
+      store.aiListAllLeads.mockRejectedValue(new Error('timeout'));
+      for (const sp of [{ view: 'ip' }, { view: 'ip', links: 'none' }]) {
+        const html = await renderPhones(sp);
+        expect(cards(html).length).toBeGreaterThan(0);
+        // the words of the links filter option are the only «بلا رقم» left (no pill on a card)
+        expect(html.split(L.noPhonesBadge)).toHaveLength(2);
+        expect(html).not.toContain(L.noPhones);
+        expect(html).toContain(L.phonesUnknown);
+      }
+    });
+
+    it('leads read fine: an IP with no phone still says so', async () => {
+      store.blocks = [{ ipKey: KEY_D, ip: '203.0.113.9', createdAt: '2026-12-01T12:00:00.000Z' }];
+      const html = await renderPhones({ view: 'ip' });
+      expect(html).toContain(L.noPhonesBadge);
+      expect(html).not.toContain(L.phonesUnknown);
+    });
+  });
+
+  it('the search placeholder is drawn right-to-left while a typed phone or IP stays left-to-right', async () => {
+    const html = await renderPhones();
+    const input = /<input[^>]*name="q"[^>]*>/.exec(html)?.[0] ?? '';
+    expect(input).toContain('dir="ltr"');
+    expect(input).toContain('placeholder-shown:[direction:rtl]');
+  });
+
+  describe('a card with many linked rows stays short', () => {
+    const hour = (i: number) => `2026-12-01T${String(10 + (i % 10)).padStart(2, '0')}:00:00.000Z`;
+    const many = (n: number): AiLeadRecord[] =>
+      Array.from({ length: n }, (_, i) =>
+        lead({
+          phone: `964770${String(1000 + i).padStart(7, '0')}`,
+          lastAt: hour(i),
+          ips: [ipRow(KEY_A, '192.0.2.50', hour(i))],
+        }),
+      );
+    const SHOW_REST = L.showRest.split('{')[0].trim();
+
+    it('an IP used by 60 phones shows 5 rows, the next 15 in a native <details>, and a link to all of them', async () => {
+      store.aiListAllLeads.mockResolvedValue({ leads: many(60), capped: false });
+      const html = await renderPhones({ view: 'ip', ip: KEY_A });
+      expect(cards(html)).toHaveLength(1);
+      expect(spy.buttons).toHaveLength(20);
+      expect(html.match(/<details/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+      expect(html).toContain(SHOW_REST);
+      expect(html).toContain(`href="${PHONES_HREF}?ip=${KEY_A}"`);
+      // the IP's own actions come BEFORE the linked list
+      const own = html.indexOf(L.blockIp);
+      expect(own).toBeGreaterThan(-1);
+      expect(own).toBeLessThan(html.indexOf(L.phonesOfIp));
+      // the first five rows are outside the <details>
+      const listAt = html.indexOf(L.phonesOfIp);
+      const detailsAt = html.indexOf('<details', listAt);
+      expect(html.slice(listAt, detailsAt).match(/data-wa=/g)?.length ?? 0).toBe(5);
+    });
+
+    it('an IP with 4 phones has no list <details> and no link', async () => {
+      store.aiListAllLeads.mockResolvedValue({ leads: many(4), capped: false });
+      const html = await renderPhones({ view: 'ip', ip: KEY_A });
+      expect(spy.buttons).toHaveLength(4);
+      expect(html).not.toContain(SHOW_REST);
+    });
+
+    it('a phone with 30 IPs shows 5 rows, 15 in <details>, and a link to its IP list', async () => {
+      const ips30 = Array.from({ length: 30 }, (_, i) =>
+        ipRow(String(i + 10).padStart(2, '0').repeat(32), `192.0.2.${i + 1}`, hour(i)),
+      );
+      store.aiListAllLeads.mockResolvedValue({ leads: [lead({ ips: ips30 })], capped: false });
+      const html = await renderPhones({});
+      expect(html.match(/name="ipKey"/g)?.length).toBe(20);
+      expect(html).toContain(SHOW_REST);
+      expect(html).toContain(`href="${PHONES_HREF}?view=ip&amp;phone=${PHONE}"`);
+    });
   });
 });

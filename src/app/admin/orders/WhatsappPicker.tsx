@@ -14,9 +14,10 @@ import { cn } from '@/lib/utils';
 
 /**
  * What the picker needs from the person (and the order, when there is one): nothing else reaches the dialog.
- * `orderNo` and `totalIqd` are `undefined` for a target with NO order (a lead from the phone gate, a customer whose
- * last order is gone): their tokens are then removed and the dialog says so. `totalIqd: null` is an order whose
- * price is unknown (legacy) and still reads «يُحدد عند التأكيد».
+ * `orderNo` and `totalIqd` are `undefined` for a target with NO order (a lead from the phone gate): their tokens are
+ * then removed and the dialog says so. A customer whose last order is not in the loaded list keeps its `orderNo` with
+ * `totalIqd` `undefined`: only the total token is removed and the dialog says the total is unknown. `totalIqd: null` is
+ * an order whose price is unknown (legacy) and still reads «يُحدد عند التأكيد».
  */
 export interface PickerOrder {
   /** Normalised digits, "9647XXXXXXXXX". */
@@ -88,7 +89,7 @@ export function PickerChoices({
                 </a>
                 {short ? (
                   <p className="mt-1.5 px-1 text-[14px] leading-normal text-ink-muted [overflow-wrap:anywhere]">
-                    {whatsapp.dialog.cannotFill}
+                    {(order.orderNo?.trim() ?? '') === '' ? whatsapp.dialog.cannotFill : whatsapp.dialog.cannotFillTotal}
                   </p>
                 ) : null}
               </li>

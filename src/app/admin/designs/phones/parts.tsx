@@ -1,14 +1,16 @@
+import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
-import { Flame } from 'lucide-react';
+import { ChevronDown, Flame } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { Pill } from '@/components/admin/kit';
+import { Pill, btn } from '@/components/admin/kit';
 import { cardCls } from '@/components/curves';
 import { admin, common } from '@/content/ar';
 import { phonesList as L } from '@/content/ar/phones-list';
 import { count } from '@/lib/plural';
 import { cn } from '@/lib/utils';
 import { HEAVY_WINDOW_DAYS, type DayUsage, type HeavyReason } from '../heavy';
+import { LINKED_MAX, LINKED_VISIBLE } from '../phones-params';
 
 const p = admin.designs.phones;
 
@@ -88,5 +90,47 @@ export function StatTiles({ usage, all }: { usage: DayUsage | null; all?: number
       ) : null}
       {usage ? null : <p className="text-[14px] leading-normal text-ink-muted">{L.statsUnknown}</p>}
     </div>
+  );
+}
+
+const FOCUS = 'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink';
+const LIST = 'divide-y divide-line rounded-md ring-1 ring-line';
+
+/**
+ * The linked rows of a card (an IP's phones / a phone's IPs), kept short: the first LINKED_VISIBLE rows show, the next
+ * ones up to LINKED_MAX sit in a native <details> (no client JS), and past that a line with a link to the full list in
+ * the other view. `rows` is already cut to LINKED_MAX by the caller (so the page never renders thousands of forms);
+ * `total` is the real count.
+ */
+export function LinkedRows({ rows, total, moreHref, moreLabel }: { rows: ReactNode[]; total: number; moreHref: string; moreLabel: string }) {
+  const head = rows.slice(0, LINKED_VISIBLE);
+  const rest = rows.slice(LINKED_VISIBLE, LINKED_MAX);
+  const hidden = total - LINKED_MAX;
+  return (
+    <>
+      <ul className={LIST}>{head}</ul>
+      {rest.length > 0 ? (
+        <details className="group">
+          <summary
+            className={cn(
+              'flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-pill pe-2 text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden',
+              FOCUS,
+            )}
+          >
+            {fillLtr(L.showRest, { n: rest.length })}
+            <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <ul className={cn(LIST, 'mt-2')}>{rest}</ul>
+        </details>
+      ) : null}
+      {hidden > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-[15px] text-ink-muted">{fillLtr(L.beyond, { n: hidden })}</p>
+          <Link href={moreHref} prefetch={false} className={btn.outline}>
+            {moreLabel}
+          </Link>
+        </div>
+      ) : null}
+    </>
   );
 }

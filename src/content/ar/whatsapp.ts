@@ -41,6 +41,8 @@ export const whatsapp = {
     close: 'سكّر',
     /** Under a message that holds the order number or total token when the target (a lead, a customer) has no order. */
     cannotFill: 'بيها رقم طلب أو مبلغ، وهذا الرقم ما عنده طلب',
+    /** Under a message that holds the total token when the order number is known but the total is not (an older order not in the loaded list). */
+    cannotFillTotal: 'بيها مبلغ، ومبلغ هذا الطلب مو معروف',
   },
   details: 'تفاصيل الطلب',
   statusSaved: 'انحفظت الحالة.',

@@ -15,6 +15,10 @@ export const PHONES_LOAD_CAP = 5000;
 export const PHONES_FALLBACK_LIMIT = 500;
 /** Longest search text kept: a full IPv6 text is 39 characters, an IPv4-mapped one 45. */
 export const MAX_PHONE_QUERY_LENGTH = 45;
+/** Rows of a card's linked list (an IP's phones, a phone's IPs) shown at once; the next ones sit in a «عرض الباقي» box. */
+export const LINKED_VISIBLE = 5;
+/** Most rows a card renders; the rest are one click away in the other view (24 a page). */
+export const LINKED_MAX = 20;
 /** Longest `back` value read by an action. */
 const MAX_BACK_LENGTH = 2000;
 
@@ -64,8 +68,20 @@ export interface PhonesParams {
 type Raw = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
 
+/**
+ * Invisible direction and zero-width marks a pasted phone or IP carries (WhatsApp, RTL pages). The same set as the
+ * orders search (`order-filter.ts`, which is storage code and is not imported here). Not ZWNJ / ZWJ.
+ */
+const INVISIBLE_MARKS_RE = /[\u{061c}\u{200b}\u{200e}\u{200f}\u{202a}-\u{202e}\u{2060}\u{2066}-\u{2069}\u{feff}]/gu;
+
+/** The text without invisible marks; the search box and the needle both read it. */
+export function stripMarks(raw: string): string {
+  return raw.replace(INVISIBLE_MARKS_RE, '');
+}
+
 function cleanQuery(raw: string): string {
-  const q = raw.replace(/\s+/g, ' ').trim();
+  // Marks go BEFORE the length cut: a pasted full IPv6 text wrapped in marks must not lose its last characters.
+  const q = stripMarks(raw).replace(/\s+/g, ' ').trim();
   return q.length > MAX_PHONE_QUERY_LENGTH ? q.slice(0, MAX_PHONE_QUERY_LENGTH).trim() : q;
 }
 

@@ -82,12 +82,40 @@ describe('searchNeedle', () => {
     expect(searchNeedle('٥.٦٢').ip).toBe('5.62');
     expect(searchNeedle('::1').ip).toBe('::1');
     expect(searchNeedle('1.').ip).toBe('');
-    expect(searchNeedle('192').ip).toBe('');
-    expect(searchNeedle('abc').ip).toBe('');
+  });
+
+  it('a bare run of 3+ hex characters (192, 2001, db8, fe80) is an IP needle too; digits are also a phone needle', () => {
+    expect(searchNeedle('192')).toEqual({ phone: '192', ip: '192' });
+    expect(searchNeedle('2001')).toEqual({ phone: '2001', ip: '2001' });
+    expect(searchNeedle('DB8')).toEqual({ phone: '', ip: 'db8' });
+    expect(searchNeedle('fe80')).toEqual({ phone: '', ip: 'fe80' });
+    expect(searchNeedle('٢٠٠١').ip).toBe('2001');
+    expect(searchNeedle('ab')).toEqual({ phone: '', ip: '' });
+  });
+
+  it('bare «000» and the country-code forms are still no search', () => {
+    for (const q of ['000', '0000', '0964', '00964', '+964', ' 964 ']) expect(searchNeedle(q)).toEqual({ phone: '', ip: '' });
+  });
+
+  it('a short prefix (077, 078, 96477) and the tail of a number (9645) are phone searches', () => {
+    expect(searchNeedle('077')).toMatchObject({ ip: '', phoneStart: '77', phoneAlt: '077' });
+    expect(searchNeedle('039')).toMatchObject({ phoneStart: '39', phoneAlt: '039' });
+    expect(searchNeedle('96477')).toMatchObject({ phoneStart: '77' });
+    expect(searchNeedle('9645')).toMatchObject({ phoneAlt: '9645' });
+    expect(searchNeedle('0770')).toMatchObject({ phone: '770' });
+    expect(searchNeedle('07')).toEqual({ phone: '', ip: '' });
+  });
+
+  it('invisible direction marks and typographic hyphens in a pasted number or IP are ignored', () => {
+    expect(searchNeedle('\u202a+964 770 123 4567\u202c').phone).toBe('7701234567');
+    expect(searchNeedle('\u20660770 123 4567\u2069').phone).toBe('7701234567');
+    expect(searchNeedle('\u200e0770 123 4567').phone).toBe('7701234567');
+    expect(searchNeedle('0770\u2011123\u20114567').phone).toBe('7701234567');
+    expect(searchNeedle('\u202a192.0.2.5\u202c').ip).toBe('192.0.2.5');
   });
 
   it('text of neither kind gives nothing', () => {
-    for (const q of ['علي', '<script>alert(1)</script>', "'; drop table", '%00', 'zz.zz', 'x770y', '1.2.3.4 5.6.7.8 abc']) {
+    for (const q of ['علي', '<script>alert(1)</script>', "'; drop table", '%00', 'zz.zz', 'x770y', '1.2.3.4 5.6.7.8 abc', 'xyz']) {
       expect(searchNeedle(q)).toEqual({ phone: '', ip: '' });
     }
   });
@@ -238,5 +266,54 @@ describe('chipCounts', () => {
     expect(chipCounts(phones)).toEqual({ all: 4, heavy: 2, blocked: 1 });
     expect(chipCounts(ips)).toEqual({ all: 4, heavy: 1, blocked: 1 });
     expect(chipCounts([])).toEqual({ all: 0, heavy: 0, blocked: 0 });
+  });
+});
+
+describe('search by the first octet / group of an IP, and by short phone prefixes', () => {
+  it('192 finds the IP by its first octet in both views, db8 and 2001 find the IPv6 one', () => {
+    expect(keysOf(matchPhones(phones, ips, f({ q: '192' }))).sort()).toEqual([P1, P2].sort());
+    expect(ipKeysOf(matchIps(ips, f({ q: '192' })))).toEqual([K1]);
+    expect(keysOf(matchPhones(phones, ips, f({ q: 'db8' })))).toEqual([P3]);
+    expect(ipKeysOf(matchIps(ips, f({ q: 'DB8' })))).toEqual([K3]);
+    expect(ipKeysOf(matchIps(ips, f({ q: '2001' })))).toEqual([K3]);
+    expect(ipKeysOf(matchIps(ips, f({ q: '203' })))).toEqual([K4]); // an IP with no phone
+  });
+
+  it('5.62 still does not find a phone by its digits (dotted text is IP only)', () => {
+    const decoy = buildPhoneEntries({ ...inputs, leads: [lead('9647705620000', '2026-12-02T09:00:00.000Z', [])], phoneDays: [] });
+    expect(matchPhones(decoy, [], f({ q: '5.62' }))).toEqual([]);
+  });
+
+  it('«077» / «96477» find phones by the start of the number, «9645» by the tail', () => {
+    expect(matchPhones(phones, ips, f({ q: '077' })).length).toBe(4);
+    expect(matchPhones(phones, ips, f({ q: '96477' })).length).toBe(4);
+    const tail = '9647701239645';
+    const more = buildPhoneEntries({ ...inputs, leads: [lead(tail, '2026-12-02T09:00:00.000Z', [])], phoneDays: [] });
+    expect(keysOf(matchPhones(more, [], f({ q: '9645' })))).toEqual([tail]);
+    expect(keysOf(matchPhones(more, [], f({ q: '0770 123 9645' })))).toEqual([tail]);
+    expect(keysOf(matchPhones(more, [], f({ q: '964512' })))).toEqual([]);
+    expect(matchPhones(more, [], f({ q: '964' }))).toEqual([]);
+    expect(matchPhones(more, [], f({ q: '07' }))).toEqual([]);
+  });
+
+  it('a typed 0-prefixed fragment is found inside the number («039»), but «77» is never a substring search on its own', () => {
+    const mid = buildPhoneEntries({ ...inputs, leads: [lead('9647701230391', '2026-12-02T09:00:00.000Z', [])], phoneDays: [] });
+    expect(keysOf(matchPhones(mid, [], f({ q: '039' })))).toEqual(['9647701230391']);
+    // 7977000000 holds «77» in the middle and no «077» and does not start with 77
+    const odd = buildPhoneEntries({ ...inputs, leads: [lead('9647977000000', '2026-12-02T09:00:00.000Z', [])], phoneDays: [] });
+    expect(matchPhones(odd, [], f({ q: '077' }))).toEqual([]);
+  });
+
+  it('a pasted number wrapped in direction marks finds the phone, and a wrapped IP finds the IP', () => {
+    expect(keysOf(matchPhones(phones, ips, f({ q: '\u202a+964 770 000 0002\u202c' })))).toEqual([P2]);
+    expect(ipKeysOf(matchIps(ips, f({ q: '\u2066203.0.113.5\u2069' })))).toEqual([K4]);
+  });
+});
+
+describe('the leads are unknown (the load failed)', () => {
+  it('the links filter is ignored in the IP view instead of claiming every IP has no phone', () => {
+    expect(ipKeysOf(matchIps(ips, f({ links: 'none' }, { phonesKnown: false }))).length).toBe(ips.length);
+    expect(ipKeysOf(matchIps(ips, f({ links: 'multi' }, { phonesKnown: false }))).length).toBe(ips.length);
+    expect(ipKeysOf(matchIps(ips, f({ links: 'none' })))).toEqual([K4]);
   });
 });

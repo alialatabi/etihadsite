@@ -18,7 +18,7 @@ export const phonesList = {
   /** Short: the box is about 190px wide on a 360px phone. */
   searchPlaceholder: 'رقم أو IP',
   /** Under the box: what it understands. */
-  searchHint: 'اكتب رقم الموبايل بأي شكل (كله أو جزء منه) أو جزء من عنوان IP.',
+  searchHint: 'اكتب 3 أرقام أو أكثر من الموبايل (كله أو جزء منه، بمسافات أو شرطات مو نقاط) أو جزء من عنوان IP، مثل 192 أو 192.0.',
   /** Name of the chips row. */
   chipsLabel: 'التصنيف',
   chips: { all: 'الكل', heavy: 'استخدام عالي', blocked: 'محظورين' },
@@ -79,6 +79,14 @@ export const phonesList = {
   phonesOfIp: 'الأرقام اللي صمّمت من هذا العنوان',
   noPhones: 'ماكو رقم مرتبط بهذا العنوان.',
   noPhonesBadge: 'بلا رقم',
+  /** The leads could not be read: the IP card does not know its phones (it must not say «no phone»). */
+  phonesUnknown: 'ما گدرنا نقرا الأرقام المرتبطة بهذا العنوان.',
+  /** Card lists are cut: the first rows show, the next ones sit in a «عرض الباقي» box; {n} = rows in the box. */
+  showRest: 'عرض الباقي ({n})',
+  /** Past the cut: {n} = rows not shown. The link opens the full list (24 a page). */
+  beyond: 'ظاهر الأحدث بس، والباقي ({n}) بالقائمة الكاملة.',
+  viewAllPhones: 'شوف كل الأرقام',
+  viewAllIps: 'شوف كل العناوين',
   blockIp: 'احظر العنوان',
   unblockIp: 'ألغِ حظر العنوان',
   phoneCard: 'بطاقة الرقم',

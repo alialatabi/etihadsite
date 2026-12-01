@@ -15,6 +15,8 @@ const f = admin.designs.filters;
 // Plain HTML controls (no shadcn parts, no client JS): the kit's field look plus a border and the ink focus outline.
 const FOCUS = 'focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink';
 const CONTROL = cn(field.input, 'w-full min-w-0 border text-ink', FOCUS);
+// The search box is dir=ltr so a typed phone or IP keeps its order; its Arabic placeholder is drawn right-to-left.
+const PLACEHOLDER_RTL = 'placeholder-shown:[direction:rtl]';
 // Chromium's calendar button inside a date input is its own Tab stop: give it the same ink outline.
 const PICKER_FOCUS =
   '[&::-webkit-calendar-picker-indicator]:focus-visible:outline-solid [&::-webkit-calendar-picker-indicator]:focus-visible:outline-[3px] [&::-webkit-calendar-picker-indicator]:focus-visible:outline-ink';
@@ -154,7 +156,7 @@ export function PhonesFilterBar({
               maxLength={45}
               placeholder={L.searchPlaceholder}
               enterKeyHint="search"
-              className={CONTROL}
+              className={cn(CONTROL, PLACEHOLDER_RTL)}
             />
           </label>
           <button type="submit" className={cn(btn.ink, 'shrink-0')}>

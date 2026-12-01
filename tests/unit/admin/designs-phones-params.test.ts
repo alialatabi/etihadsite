@@ -36,6 +36,10 @@ describe('parsePhonesParams', () => {
     expect(parsePhonesParams({ q: v6 }).echo.q).toBe(v6);
     expect(parsePhonesParams({ q: '7'.repeat(500) }).echo.q).toHaveLength(MAX_PHONE_QUERY_LENGTH);
     expect(parsePhonesParams({ q: '   ' }).echo.q).toBe('');
+    // invisible marks are removed BEFORE the length cut, so a pasted full IPv6 text with marks is not cut short
+    expect(parsePhonesParams({ q: '\u202a0770 123 4567\u202c' }).echo.q).toBe('0770 123 4567');
+    expect(parsePhonesParams({ q: `\u202a${v6}\u202c` }).echo.q).toBe(v6);
+    expect(parsePhonesParams({ q: '\u200e\u200f' }).echo.q).toBe('');
   });
 
   it('state, usage and links accept only their values', () => {

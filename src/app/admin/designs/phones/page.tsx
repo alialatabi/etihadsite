@@ -15,15 +15,16 @@ import { getStorage } from '@/lib/storage';
 import type { AiBlock, AiLeadRecord, AiPhoneDay, AiUsageRow, StorageAdapter, WhatsappMessage } from '@/lib/types';
 import { listAiBlocks } from '../blocks';
 import { buildIpEntries, buildPhoneEntries, heavyDailyThreshold, windowStart } from '../heavy';
-import { chipCounts, matchIps, matchPhones, stateAndUsage, type PhonesFilter } from '../phones-filter';
+import { chipCounts, matchIps, matchPhones, searchNeedle, stateAndUsage, type PhonesFilter } from '../phones-filter';
 import {
   PHONES_FALLBACK_LIMIT,
+  NO_FILTERS,
   PHONES_LOAD_CAP,
   PHONES_PAGE_SIZE,
-  PHONES_PATH,
   parsePhonesParams,
   phonesHref,
   phonesQuery,
+  type PhonesEcho,
 } from '../phones-params';
 import { WhatsappPickerProvider } from '../../orders/WhatsappPicker';
 import { IpCard } from './IpCard';
@@ -48,15 +49,40 @@ interface LoadedLeads {
 }
 
 /**
+ * Past the cap a saved phone must still be found, blocked and unblocked (a blocked phone stops moving in the order, so
+ * it is among the first to fall past the cap). When the search holds a phone, or a phone link is set, those leads are
+ * asked from storage and added to the loaded ones. A failing lookup adds nothing (the list still shows).
+ */
+async function leadsPastCap(storage: StorageAdapter, echo: PhonesEcho, have: readonly AiLeadRecord[]): Promise<AiLeadRecord[]> {
+  const found: AiLeadRecord[] = [];
+  try {
+    if (echo.phone && storage.aiGetLead) {
+      const one = await storage.aiGetLead(echo.phone);
+      if (one) found.push(one);
+    }
+    const n = searchNeedle(echo.q);
+    // Storage matches digits (3 or more) inside the phone: a short prefix or a typed tail cannot be asked from it.
+    if (n.phone !== '' && storage.aiListLeads) {
+      found.push(...(await storage.aiListLeads({ limit: PHONES_FALLBACK_LIMIT, search: n.phone })));
+    }
+  } catch {
+    // below: what was found before the failure is still used
+  }
+  const seen = new Set(have.map((l) => l.phone));
+  return found.filter((l) => !seen.has(l.phone) && seen.add(l.phone));
+}
+
+/**
  * Every lead (newest activity first), paged by the adapter up to the cap. A storage without `aiListAllLeads` (an older
  * adapter) falls back to its short list so the page still lists; a missing table or a failing call is an empty list
  * and a notice, never an error page. A phone is never logged and no error text is shown.
  */
-async function loadLeads(storage: StorageAdapter): Promise<LoadedLeads> {
+async function loadLeads(storage: StorageAdapter, echo: PhonesEcho): Promise<LoadedLeads> {
   try {
     if (storage.aiListAllLeads) {
       const r = await storage.aiListAllLeads(PHONES_LOAD_CAP);
-      return { leads: r.leads, ready: true, capped: r.capped, cap: PHONES_LOAD_CAP };
+      const leads = r.capped ? [...r.leads, ...(await leadsPastCap(storage, echo, r.leads))] : r.leads;
+      return { leads, ready: true, capped: r.capped, cap: PHONES_LOAD_CAP };
     }
     if (storage.aiListLeads) {
       const leads = await storage.aiListLeads({ limit: PHONES_FALLBACK_LIMIT });
@@ -111,7 +137,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
   const today = shopDayKey(new Date());
   const since = windowStart(today);
   const [loaded, blocks, settings, usageRows, phoneDays] = await Promise.all([
-    loadLeads(storage),
+    loadLeads(storage, echo),
     listAiBlocks().catch((): AiBlock[] => []),
     loadSettings(),
     loadUsageRows(storage, since),
@@ -125,7 +151,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
 
   // A usage that could not be counted gives no marks; its filter is ignored rather than hiding everything.
   const usageKnown = isIp ? usageRows !== null : phoneDays !== null;
-  const filter: PhonesFilter = { echo, sinceIso, untilIso, usageKnown };
+  const filter: PhonesFilter = { echo, sinceIso, untilIso, usageKnown, phonesKnown: loaded.ready };
 
   const total = isIp ? ips.length : phones.length;
   const phoneBase = isIp ? [] : matchPhones(phones, ips, filter);
@@ -149,9 +175,12 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
 
   const notice =
     error === 'invalid' ? p.invalid : error === 'failed' ? p.blockFailed : error === 'notReady' || !loaded.ready ? p.notReady : null;
-  const noneAtAll = !active && total === 0;
+  // The bar (it holds the view links) goes only when BOTH views are empty; an empty view with the other full keeps it.
+  const nothingAtAll = !active && phones.length === 0 && ips.length === 0;
+  const emptyView = !active && total === 0;
+  // Clearing keeps the view the owner is in (the view is not a filter).
   const clear = (
-    <Link href={PHONES_PATH} prefetch={false} className={btn.outline}>
+    <Link href={phonesHref(NO_FILTERS, { set: { view: echo.view } })} prefetch={false} className={btn.outline}>
       {d.filters.clear}
     </Link>
   );
@@ -189,7 +218,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
 
-      {noneAtAll ? null : (
+      {nothingAtAll ? null : (
         <PhonesFilterBar
           echo={echo}
           counts={counts}
@@ -210,7 +239,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
       ) : null}
 
       {shown === 0 ? (
-        noneAtAll ? (
+        emptyView ? (
           <EmptyState icon={PhoneOff} title={isIp ? L.emptyIp : p.empty} />
         ) : (
           <EmptyState icon={SearchX} title={L.noResult}>
@@ -224,7 +253,7 @@ export default async function PhonesPage({ searchParams }: { searchParams: Searc
             {isIp
               ? ipList.slice(from, from + PHONES_PAGE_SIZE).map((e) => (
                   <li key={e.ipKey} className="min-w-0">
-                    <IpCard entry={e} back={back} />
+                    <IpCard entry={e} back={back} phonesKnown={loaded.ready} />
                   </li>
                 ))
               : phoneList.slice(from, from + PHONES_PAGE_SIZE).map((e) => (

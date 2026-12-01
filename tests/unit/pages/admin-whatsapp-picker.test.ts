@@ -119,6 +119,15 @@ describe('PickerChoices', () => {
       expect(out).not.toContain(whatsapp.dialog.cannotFill);
     });
 
+    it('a known order number with an unknown total: the note says the total is unknown, never that there is no order', () => {
+      const known: PickerOrder = { phone: order.phone, orderNo: 'EP-261201-9999', totalIqd: undefined };
+      const out = render([{ name: 'x', text: 'طلبك {رقم الطلب} جاهز والمجموع {المجموع}.' }], known);
+      expect(text(out)).toBe('طلبك EP-261201-9999 جاهز والمجموع.');
+      expect(out).toContain(whatsapp.dialog.cannotFillTotal);
+      expect(out).not.toContain(whatsapp.dialog.cannotFill);
+      expect(render([{ name: 'x', text: 'طلبك {رقم الطلب}' }], known)).not.toContain(whatsapp.dialog.cannotFillTotal);
+    });
+
     it('an order target never shows the note, even for a legacy total', () => {
       const legacy: PickerOrder = { phone: order.phone, orderNo: 'EP-1', totalIqd: null };
       const out = render([{ name: 'x', text: '{رقم الطلب} {المجموع}' }], legacy);

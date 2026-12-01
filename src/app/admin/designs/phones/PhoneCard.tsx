@@ -10,9 +10,9 @@ import { count } from '@/lib/plural';
 import { formatBaghdad } from '../../_lib';
 import { blockIpAction, blockPhoneAction, unblockIpAction, unblockPhoneAction } from '../actions';
 import type { PhoneEntry } from '../heavy';
-import { NO_FILTERS, phonesHref } from '../phones-params';
+import { LINKED_MAX, NO_FILTERS, phonesHref } from '../phones-params';
 import { WhatsappButton } from '../../orders/WhatsappPicker';
-import { CardShell, HeavyPill, Reason, StatePill, StatTiles } from './parts';
+import { CardShell, HeavyPill, LinkedRows, Reason, StatePill, StatTiles } from './parts';
 
 const d = admin.designs;
 const p = d.phones;
@@ -55,8 +55,11 @@ export function PhoneCard({ entry, back }: { entry: PhoneEntry; back: string }) 
         {entry.ips.length === 0 ? (
           <p className="text-[15px] text-ink-muted">{p.noIps}</p>
         ) : (
-          <ul className="divide-y divide-line rounded-md ring-1 ring-line">
-            {entry.ips.map((ip) => (
+          <LinkedRows
+            total={entry.ips.length}
+            moreHref={phonesHref(NO_FILTERS, { set: { view: 'ip', phone: entry.phone } })}
+            moreLabel={L.viewAllIps}
+            rows={entry.ips.slice(0, LINKED_MAX).map((ip) => (
               <li key={ip.ipKey} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <Ltr className="min-w-0 break-all text-[16px] font-bold text-ink">{ip.ip || ip.ipKey.slice(0, 8)}</Ltr>
                 {ip.blocked ? <Pill tone="warn">{p.blockedBadge}</Pill> : null}
@@ -88,7 +91,7 @@ export function PhoneCard({ entry, back }: { entry: PhoneEntry; back: string }) 
                 </div>
               </li>
             ))}
-          </ul>
+          />
         )}
         <p className="text-[14px] leading-normal text-ink-muted">{p.ipsNote}</p>
       </div>
