@@ -32,3 +32,11 @@ Project CLAUDE.md. No migration, no dependency, no golden/copy-barrel change: ne
 4. Search «0», «964», IP fragments such as «5.62», IPv6 «2001:db8», Arabic digits; hostile text.
 5. Lead with no name/order: message reads well; no undefined/null/«بلا اسم».
 6. Shop-day vs UTC around midnight.
+
+## Corrections after review (override the text above)
+- `aiListAllLeads` order is `last_at desc, phone asc` (a heavy phone is recent, so the cap never cuts one).
+- `aiPhoneDays(sinceDay)` reads `phone, day` and filters on the stored `ai_generations.day` (always filled, equal to the Baghdad day), so it agrees with `ai_usage.day`.
+- Group by `ipKey`; search every stored IP text of that key; an IP text may be empty.
+- WhatsApp: "works like" is the click. Keep each button's current size and label where space is tight (customers table cell, design cards); elsewhere the full label. Wrap at PAGE level; update every importer and test of DesignGrid / CustomersTable.
+- The repo is PUBLIC: fixtures, docs and commits use only invented phones and documentation IPs (192.0.2.x, 198.51.100.x, 2001:db8::).
+- The heavy rule's numbers are named constants in one place.
