@@ -8,7 +8,7 @@ import { ordersList } from '@/content/ar/orders-list';
 import { MATERIALS, ORDER_STATUSES } from '@/lib/types';
 import type { OrderStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { ordersHref, type OrderFilterEcho } from './filters';
+import { ordersHref, ordersQuery, type OrderFilterEcho } from './filters';
 
 const f = admin.designs.filters;
 const L = ordersList;
@@ -75,7 +75,15 @@ export function OrdersFilterBar({
         </div>
       </nav>
 
-      <form method="get" action="/admin" role="search" aria-label={L.label} className="flex flex-col gap-3">
+      {/* Keyed by the filters: a link (clear, a chip) changes the query without reloading the page, and React does not re-apply a changed defaultValue to a control that is already mounted. */}
+      <form
+        key={ordersQuery(values)}
+        method="get"
+        action="/admin"
+        role="search"
+        aria-label={L.label}
+        className="flex flex-col gap-3"
+      >
         {values.status ? <input type="hidden" name="status" value={values.status} /> : null}
 
         <div className="flex items-center gap-2">

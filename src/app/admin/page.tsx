@@ -13,7 +13,7 @@ import { getStorage } from '@/lib/storage';
 import { ORDER_STATUSES } from '@/lib/types';
 import type { OrderListFilter, StorageAdapter } from '@/lib/types';
 import { isPdfPurged } from './_lib';
-import { ordersHref, parseOrderFilters } from './orders/filters';
+import { ordersHref, ordersQuery, parseOrderFilters } from './orders/filters';
 import { OrderCard } from './orders/OrderCard';
 import { OrdersFilterBar, type StatusCounts } from './orders/OrdersFilterBar';
 import { OrdersNoticeProvider } from './orders/OrdersNotice';
@@ -91,7 +91,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
         </div>
       ) : null}
 
-      <OrdersNoticeProvider ids={orders.map((o) => o.orderId)} renderedAt={now.getTime()}>
+      {/* Keyed by the list being shown: a note about an order must not follow the owner to another filter or page. A refresh after a save keeps the key (same query); a redirect to the last page changes it, which the note's own sessionStorage copy covers. */}
+      <OrdersNoticeProvider key={ordersQuery(echo, { page })} ids={orders.map((o) => o.orderId)} renderedAt={now.getTime()}>
         {orders.length === 0 ? (
           noOrdersAtAll ? (
             <EmptyState title={admin.orders.empty} />

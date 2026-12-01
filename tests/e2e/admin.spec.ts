@@ -239,6 +239,21 @@ test('admin: orders list search, status chips, no-result state, paging and the n
   await expect(page).toHaveURL(/\/admin\/?$/);
   await expect(page.getByRole('link', { name: displayNo })).toBeVisible();
 
+  // A link that changes the filters (clear, a chip) must also reset the form controls: the page is not reloaded, and a
+  // control that stays mounted would keep the old value and send it again with the next search.
+  await page.goto('/admin?material=plastic&tg=unsent&q=abc');
+  await expect(page.locator('select[name=material]')).toHaveValue('plastic');
+  await page.getByRole('link', { name: admin.designs.filters.clear }).first().click();
+  await expect(page).toHaveURL(/\/admin\/?$/);
+  await expect(page.locator('select[name=material]')).toHaveValue('');
+  await expect(page.locator('select[name=tg]')).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: ordersList.search })).toHaveValue('');
+  await page.getByRole('button', { name: admin.designs.filters.submit }).click();
+  // an empty submit carries empty values only: the cleared filters are not sent again
+  await expect(page).toHaveURL(/\/admin\?/);
+  await expect(page).not.toHaveURL(/material=plastic|tg=unsent|q=abc/);
+  await expect(page.locator('article').first()).toBeVisible();
+
   // A status chip: only that status, the chip is the current one, the order's own card is there.
   const chips = page.getByRole('navigation', { name: ordersList.statusNav });
   await chips.getByRole('link', { name: new RegExp(order.status[was as keyof typeof order.status]) }).click();
@@ -266,4 +281,8 @@ test('admin: orders list search, status chips, no-result state, paging and the n
   };
   await change(was, to);
   await change(to, was); // put the status back
+  // The note belongs to the list it was made on: another chip clears it.
+  await expect(page.locator('[role=status][tabindex="-1"]')).not.toBeEmpty();
+  await chips.getByRole('link').first().click();
+  await expect(page.locator('[role=status][tabindex="-1"]')).toBeEmpty();
 });
