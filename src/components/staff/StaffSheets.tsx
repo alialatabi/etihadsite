@@ -4,7 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { CloudUpload, FileDown, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { ACCEPTED_EXTENSIONS } from '@/config/defaults';
 import { builder, common, staff } from '@/content/ar';
-import { ctaCls, fieldCls } from '@/components/collage';
+import { Card, ctaCls, fieldCls, typeCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { fillLtr } from '@/components/fill-ltr';
 import { uploadLimitMb } from '@/lib/upload-limit';
@@ -99,23 +99,23 @@ export function StaffSheets({ layoutSettings, quality }: { layoutSettings: Layou
           pick(e.dataTransfer.files);
         }}
         className={cn(
-          'grid-paper flex w-full flex-col items-center justify-center gap-2 rounded-[2px] border-[3px] border-dashed p-6 text-center outline-none transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
+          'squircle flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center outline-none transition-colors focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink',
           n === 0 ? 'min-h-44' : 'min-h-28',
-          dragging ? 'border-brand bg-brand-tint' : 'border-ink/45 bg-white hover:border-ink',
+          dragging ? 'border-ink bg-ground' : 'border-input bg-white hover:bg-ground',
         )}
       >
-        <CloudUpload className="size-9 text-brand" aria-hidden />
-        <span className="text-base font-bold text-ink">{n === 0 ? staff.drop : staff.dropMore}</span>
+        <CloudUpload className="size-9 text-ink" aria-hidden />
+        <span className={cn(typeCls.body, 'font-bold text-ink')}>{n === 0 ? staff.drop : staff.dropMore}</span>
         <span className={fieldCls.hint}>{accepted}</span>
       </button>
 
       {s.tooMany && (
-        <p role="status" className="rounded-[2px] bg-news px-4 py-3 text-sm text-ink-soft">
+        <p role="status" className="rounded-xl bg-white p-4 text-sm text-ink-soft">
           {fillLtr(staff.tooMany, { max: MAX_STAFF_FILES })}
         </p>
       )}
 
-      {n === 0 && <p className="text-center text-sm text-muted-foreground">{staff.empty}</p>}
+      {n === 0 && <p className={cn(typeCls.small, 'text-center')}>{staff.empty}</p>}
 
       {n > 0 && (
         <ul className="space-y-4">
@@ -125,9 +125,9 @@ export function StaffSheets({ layoutSettings, quality }: { layoutSettings: Layou
         </ul>
       )}
 
-      <div className="paper-card space-y-3 p-4">
+      <Card size="sm" className="space-y-3">
         {n > 0 && (
-          <p className="text-sm font-medium">
+          <p className="text-sm font-medium text-ink">
             {fillLtr(staff.summary, {
               designs: <Counted n={n} forms={common.plural.design} />,
               files: <Counted n={n} forms={common.plural.file} />,
@@ -138,17 +138,17 @@ export function StaffSheets({ layoutSettings, quality }: { layoutSettings: Layou
           {busy ? <LoaderCircle className="size-5 animate-spin" aria-hidden /> : <FileDown className="size-5" aria-hidden />}
           {busy ? fillLtr(staff.preparing, { n: progress?.n ?? 1, total: progress?.total ?? 1 }) : staff.download}
         </Button>
-        {n > 1 && <p className="text-sm text-muted-foreground">{staff.multiHint}</p>}
-        {n > 0 && !s.ready && !busy && <p className="text-sm text-muted-foreground">{staff.needValid}</p>}
+        {n > 1 && <p className={typeCls.small}>{staff.multiHint}</p>}
+        {n > 0 && !s.ready && !busy && <p className={typeCls.small}>{staff.needValid}</p>}
         {failure && (
-          <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>{failure}</span>
           </p>
         )}
-        <p className="text-sm text-muted-foreground">{fillLtr(staff.printActualSize, { percent: 100 })}</p>
-        <p className="text-sm text-muted-foreground">{common.marksHint}</p>
-      </div>
+        <p className={typeCls.small}>{fillLtr(staff.printActualSize, { percent: 100 })}</p>
+        <p className={typeCls.small}>{common.marksHint}</p>
+      </Card>
     </div>
   );
 }

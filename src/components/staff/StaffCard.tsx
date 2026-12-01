@@ -5,7 +5,7 @@ import { FileDown, FileText, LoaderCircle, Trash2, TriangleAlert } from 'lucide-
 import { builder, fill, staff } from '@/content/ar';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
-import { btnCls, fieldCls } from '@/components/collage';
+import { Card, btnCls, fieldCls, typeCls } from '@/components/curves';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,21 +45,21 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
   const previewUrl = card.design?.previewUrl ?? null;
 
   return (
-    <li className="paper-card p-4" data-card={card.id}>
+    <Card as="li" size="sm" data-card={card.id}>
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="min-w-0 flex-1 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]">
+            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[repeating-conic-gradient(#e2e8f0_0_25%,#fff_0_50%)] bg-[length:12px_12px]">
               {previewUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- blob: URL preview
                 <img src={previewUrl} alt="" className="max-h-full max-w-full object-contain" />
               ) : card.status === 'decoding' ? (
-                <LoaderCircle className="size-6 animate-spin text-brand" aria-hidden />
+                <LoaderCircle className="size-6 animate-spin text-ink" aria-hidden />
               ) : (
-                <FileText className="size-6 text-muted-foreground" aria-hidden />
+                <FileText className="size-6 text-ink-muted" aria-hidden />
               )}
             </div>
-            <p className="min-w-0 flex-1 truncate text-sm font-medium">
+            <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
               <Ltr>{card.file.name}</Ltr>
             </p>
             {view.valid && (
@@ -100,20 +100,20 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
             )}
           </div>
 
-          {canLock && <p className="text-sm text-muted-foreground">{card.locked ? builder.size.lockedHint : builder.size.unlockedHint}</p>}
+          {canLock && <p className={typeCls.small}>{card.locked ? builder.size.lockedHint : builder.size.unlockedHint}</p>}
 
           <div id={msgId} aria-live="polite" className="space-y-2">
             {view.problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-brand-ink">
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-brand-tint p-4 text-sm text-brand-ink">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span>{problemText(view.problem, view.maxWidthUm)}</span>
               </p>
             )}
             {view.dpi !== null && !view.problem && (
-              <p className="text-sm font-medium">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>
+              <p className="text-sm font-medium text-ink">{fillLtr(builder.size.dpiLabel, { dpi: view.dpi })}</p>
             )}
             {view.lowDpi && !view.problem && (
-              <p role="status" className="rounded-[2px] border border-brand-ink/30 bg-brand-tint p-3 text-sm text-ink">
+              <p role="status" className="rounded-xl bg-brand-tint p-4 text-sm text-ink">
                 {staff.lowDpi}
               </p>
             )}
@@ -124,6 +124,6 @@ export const StaffCard = memo(function StaffCard({ card, view, onShape, onWidth,
           <SheetPreview layout={view.layout} previewUrl={previewUrl} stretch={view.stretch} />
         </div>
       </div>
-    </li>
+    </Card>
   );
 });

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SectionTitle, btnCls } from '@/components/collage';
+import { SectionTitle, btnCls, typeCls } from '@/components/curves';
 import { TeamDesigner } from '@/components/team/TeamDesigner';
 import { remainingFromUsage, type TeamSettings } from '@/components/team/team-logic';
 import { Button } from '@/components/ui/button';
@@ -45,8 +45,8 @@ export default async function TeamPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-2">
           <SectionTitle as="h1">{team.title}</SectionTitle>
-          <p className="text-base text-ink">{fill(team.hello, { name: staff.name })}</p>
-          <p className="text-sm text-ink-muted">{team.savedNote}</p>
+          <p className={typeCls.body}>{fill(team.hello, { name: staff.name })}</p>
+          <p className={typeCls.small}>{team.savedNote}</p>
         </div>
         <form action={staffLogoutAction}>
           <Button type="submit" variant="outline" className={btnCls('outline')}>
