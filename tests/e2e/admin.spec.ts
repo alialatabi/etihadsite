@@ -125,7 +125,7 @@ test('admin: auth, orders, detail, pdf, status, settings', async ({ page }, info
   for (const id of marginIds) await expect(page.locator(id)).toHaveValue('3');
 
   // WhatsApp messages: write one in settings, then pick it in the dialog of the order card, then delete it.
-  const msgName = 'e2e-ترحيب';
+  const msgName = `e2e-ترحيب-${Date.now().toString(36)}`; // unique per run: a run that dies after saving cannot trip the duplicate-name rule next time
   await page.goto('/admin/settings');
   const panel = page.locator('#whatsapp-messages');
   await panel.getByRole('button', { name: whatsapp.add }).click();

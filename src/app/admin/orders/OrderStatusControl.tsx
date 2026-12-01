@@ -77,7 +77,7 @@ export function OrderStatusControl({ orderId, status }: { orderId: string; statu
       <p
         role="status"
         aria-live="polite"
-        className={cn('text-[14px] leading-[1.4] empty:hidden', message?.ok ? 'text-success' : 'text-brand-ink')}
+        className={cn('text-[14px] leading-[1.4] empty:hidden', message?.ok ? 'text-ink' : 'text-brand-ink')}
       >
         {message?.text}
       </p>
