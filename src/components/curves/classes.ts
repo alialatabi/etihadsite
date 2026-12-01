@@ -138,7 +138,7 @@ const CHIP_TONE = {
 
 /** A capsule label (min 14px). `lime` is for saving only (discount, gift, free), one per view. */
 export function chipCls(tone: keyof typeof CHIP_TONE = 'muted'): string {
-  return cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-3 py-1 text-sm font-semibold', CHIP_TONE[tone]);
+  return cn('inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-sm font-semibold', CHIP_TONE[tone]);
 }
 
 /**
