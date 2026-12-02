@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { MessageCircle, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { EmptyState, Pill, TableFrame, field, segment, segmentTrack, tableCls } from '@/components/admin/kit';
@@ -11,24 +11,33 @@ import { cn } from '@/lib/utils';
 import { Ltr } from '@/components/Ltr';
 import { Money } from '@/components/Money';
 import { admin } from '@/content/ar';
-import { formatPhoneLocal, whatsappUrl } from '@/lib/parse/phone';
+import { formatPhoneLocal } from '@/lib/parse/phone';
+import { WhatsappButton } from '../orders/WhatsappPicker';
 import { matchesOffers, matchesQuery, type CustomerRow } from './filter';
 
 const C = admin.customers;
 
 const LINK = 'inline-flex min-h-11 items-center font-bold text-ink underline-offset-4 hover:text-brand-ink hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink';
 
-function WhatsappLink({ phone }: { phone: string }) {
+/**
+ * «واتساب» in a table cell: the same picker as the order cards, drawn as the small green link this table always had
+ * (`bare`: no capsule). The message gets the name, the LAST order's number and that order's total, when the order is known.
+ */
+function WhatsappLink({ row }: { row: CustomerRow }) {
   return (
-    <a
-      href={whatsappUrl(phone)}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-[#0b5a2e] underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
-    >
-      <MessageCircle aria-hidden className="size-[18px] shrink-0 text-[#25d366]" />
-      {C.whatsapp}
-    </a>
+    <WhatsappButton
+      order={{
+        phone: row.phone,
+        // `noName` is a placeholder for display only: never part of a message.
+        name: row.name || undefined,
+        orderNo: row.lastDisplayNo || undefined,
+        totalIqd: row.lastTotalIqd,
+      }}
+      label={C.whatsapp}
+      bare
+      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[14px] font-medium text-[#0b5a2e] underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+      iconClassName="size-[18px] shrink-0 text-[#25d366]"
+    />
   );
 }
 
@@ -115,7 +124,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
                 <a href={`tel:+${r.phone}`} aria-label={C.call} className="inline-flex min-h-11 items-center text-[15px] text-ink underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink">
                   <Ltr>{formatPhoneLocal(r.phone)}</Ltr>
                 </a>
-                <WhatsappLink phone={r.phone} />
+                <WhatsappLink row={r} />
               </div>
               <p className="text-[15px] leading-normal text-ink">
                 {[r.governorate, r.district].filter(Boolean).join(' · ')}
@@ -168,7 +177,7 @@ export function CustomersTable({ rows }: { rows: CustomerRow[] }) {
                       <a href={`tel:+${r.phone}`} aria-label={C.call} className="inline-flex min-h-11 items-center text-ink underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink">
                         <Ltr>{formatPhoneLocal(r.phone)}</Ltr>
                       </a>
-                      <WhatsappLink phone={r.phone} />
+                      <WhatsappLink row={r} />
                     </div>
                   </TableCell>
                   <TableCell className={`${tableCls.cell} whitespace-nowrap`}>{r.governorate}</TableCell>

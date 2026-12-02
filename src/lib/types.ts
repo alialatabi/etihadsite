@@ -910,6 +910,17 @@ export interface StorageAdapter {
   /** Latest lastAt first; `search` matches the phone digits. */
   aiListLeads?(opts: { limit: number; search?: string }): Promise<AiLeadRecord[]>;
   aiGetLead?(phone: string): Promise<AiLeadRecord | null>;
+  /**
+   * The phones page: every lead (each with its IPs), newest `lastAt` first then phone asc, read in pages of 1000 up to
+   * `max` leads. `capped` = more leads exist than `max` (the list is cut, say so). `max` below 1 is empty. Throws on an outage.
+   */
+  aiListAllLeads?(max: number): Promise<{ leads: AiLeadRecord[]; capped: boolean }>;
+  /**
+   * How many designs each phone made on each shop day since `sinceDay` (YYYY-MM-DD, inclusive): the phone's OWN customer
+   * generations (phone set, no staff account), grouped by the stored `ai_generations.day`; sorted by day then phone.
+   * Throws on an outage or when the staff / phone columns are missing (callers fail soft).
+   */
+  aiPhoneDays?(sinceDay: string): Promise<AiPhoneDay[]>;
   /** Blocks or unblocks a phone. Never touches its IPs. */
   aiSetLeadBlocked?(phone: string, blocked: boolean): Promise<void>;
   /** True when the lead exists and is blocked. */
@@ -1068,6 +1079,13 @@ export interface AiUsageRow {
   kind: AiKind;
   count: number;
   lastAt: string;
+}
+
+/** One phone's own designs on one shop day (YYYY-MM-DD); `count` is at least 1. */
+export interface AiPhoneDay {
+  phone: string;
+  day: string;
+  count: number;
 }
 
 export interface AiBlock {

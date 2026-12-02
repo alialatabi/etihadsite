@@ -1,16 +1,17 @@
 import Link from 'next/link';
-import { Download, FileText, MessageCircle, Phone, UserRound } from 'lucide-react';
+import { Download, FileText, Phone, UserRound } from 'lucide-react';
 import { Ltr } from '@/components/Ltr';
 import { fillLtr } from '@/components/fill-ltr';
 import { Pill, btn } from '@/components/admin/kit';
 import { Chip, cardCls } from '@/components/curves';
 import { admin, fill } from '@/content/ar';
 import { cn } from '@/lib/utils';
-import { formatPhoneLocal, whatsappUrl } from '@/lib/parse/phone';
+import { formatPhoneLocal } from '@/lib/parse/phone';
 import { shapeLabel, sizeLabel } from '@/lib/order-text';
 import { count } from '@/lib/plural';
 import type { AiGenerationRecord } from '@/lib/types';
 import { formatBaghdad } from '../_lib';
+import { WhatsappButton } from '../orders/WhatsappPicker';
 import { DeleteDesignButton } from './DeleteDesignButton';
 import { SheetDownloadButton } from './SheetDownloadButton';
 import { daysUntilDeletion } from './expiry';
@@ -23,14 +24,20 @@ const CARD_BTN = 'h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-center
 /** What a card needs from the order that used its design (loaded by the page; absent when that load failed). */
 export interface DesignOrderInfo {
   displayNo: string;
+  /** The name the customer gave; '' when there is none (the card then shows the placeholder, the picker gets no name). */
   customerName: string;
   /** Normalised digits, "9647XXXXXXXXX". */
   phone: string;
+  /** The order's total; null = unknown (a legacy order), the picker then reads «يُحدد عند التأكيد». */
+  totalIqd: number | null;
   /** The order's own print PDF can still be downloaded (not purged, single-design order). */
   pdfAvailable: boolean;
 }
 
-/** Cards of generated designs, newest first. Server component: no state (only the delete and sheet buttons are client code). */
+/**
+ * Cards of generated designs, newest first. Server component: no state (only the delete, sheet and WhatsApp buttons are
+ * client code). The page wraps the grid in ONE `WhatsappPickerProvider`.
+ */
 export function DesignGrid({
   rows,
   staffNames,
@@ -104,7 +111,7 @@ export function DesignGrid({
               {order ? (
                 <p className="break-words text-[15px] leading-normal text-ink">
                   <span className="text-[14px] text-ink-muted">{d.card.customer}: </span>
-                  {order.customerName}{' '}
+                  {order.customerName || admin.orders.noName}{' '}
                   <Ltr className="text-[14px] text-ink-muted">{formatPhoneLocal(order.phone)}</Ltr>
                 </p>
               ) : null}
@@ -128,15 +135,17 @@ export function DesignGrid({
             </div>
             <div className="mt-auto flex flex-col gap-2 px-1 pb-1">
               {order ? (
-                <a
-                  href={whatsappUrl(order.phone, fill(d.card.whatsappText, { no: order.displayNo }))}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(btn.whatsapp, CARD_BTN)}
-                >
-                  <MessageCircle aria-hidden className="size-4 shrink-0" />
-                  {d.card.whatsapp}
-                </a>
+                <WhatsappButton
+                  order={{
+                    phone: order.phone,
+                    name: order.customerName || undefined,
+                    orderNo: order.displayNo,
+                    totalIqd: order.totalIqd,
+                  }}
+                  label={d.card.whatsapp}
+                  className={CARD_BTN}
+                  iconClassName="size-4 shrink-0"
+                />
               ) : null}
               <a href={`/api/admin/designs/${g.uploadId}/image?download=1`} className={cn(btn.outline, CARD_BTN)}>
                 <Download aria-hidden className="size-4 shrink-0" />
@@ -153,15 +162,12 @@ export function DesignGrid({
               )}
               {g.phone && !g.orderId ? (
                 <>
-                  <a
-                    href={whatsappUrl(g.phone, d.card.leadWhatsappText)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(btn.whatsapp, CARD_BTN)}
-                  >
-                    <MessageCircle aria-hidden className="size-4 shrink-0" />
-                    {d.card.whatsapp}
-                  </a>
+                  <WhatsappButton
+                    order={{ phone: g.phone }}
+                    label={d.card.whatsapp}
+                    className={CARD_BTN}
+                    iconClassName="size-4 shrink-0"
+                  />
                   <Link href={`/admin/designs?phone=${g.phone}`} className={cn(btn.outline, CARD_BTN)}>
                     <Phone aria-hidden className="size-4 shrink-0" />
                     {d.card.phoneDesigns}

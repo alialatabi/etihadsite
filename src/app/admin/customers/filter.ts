@@ -13,6 +13,11 @@ export interface CustomerRow {
   lastDisplayNo: string;
   /** Only set when that order still exists. */
   lastOrderId: string | null;
+  /**
+   * That LAST order's total for the WhatsApp message: null = the order exists but has no known total (legacy),
+   * undefined = the order is not in the loaded list. Never the customer's lifetime total.
+   */
+  lastTotalIqd?: number | null;
   /** Agreed to WhatsApp offers on the latest order. */
   marketingOptIn?: boolean;
 }

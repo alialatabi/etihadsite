@@ -14,25 +14,42 @@ import { formatIqd } from '@/lib/pricing';
 export interface WhatsappMessageValues {
   /** The customer's name; missing or blank: the placeholder (and the space before it) is removed. */
   name?: string;
-  orderNo: string;
-  /** null (a legacy order, or prices not published) gives `admin.orders.totalUnset`. */
-  totalIqd: number | null;
+  /** undefined (or blank): this target has no order, the placeholder (and the space before it) is removed. */
+  orderNo?: string;
+  /**
+   * undefined: this target has no order, the placeholder (and the space before it) is removed.
+   * null (a legacy order, or prices not published) gives `admin.orders.totalUnset`.
+   */
+  totalIqd?: number | null;
 }
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const T = whatsapp.tokens;
-/** `( )?` keeps the single space before a token so a missing name can take it along. */
+/** `( )?` keeps the single space before a token so a missing value can take it along. */
 const TOKEN_RE = new RegExp(`( )?(${[T.name, T.orderNo, T.total].map(escapeRegExp).join('|')})`, 'g');
 
 export function fillWhatsappMessage(text: string, v: WhatsappMessageValues): string {
   const name = v.name?.trim() ?? '';
+  const orderNo = v.orderNo?.trim() ?? '';
   const total =
-    typeof v.totalIqd === 'number' && Number.isFinite(v.totalIqd)
-      ? `${formatIqd(v.totalIqd)} ${common.units.iqd}`
-      : admin.orders.totalUnset;
+    v.totalIqd === undefined
+      ? ''
+      : typeof v.totalIqd === 'number' && Number.isFinite(v.totalIqd)
+        ? `${formatIqd(v.totalIqd)} ${common.units.iqd}`
+        : admin.orders.totalUnset;
   return text.replace(TOKEN_RE, (_all, space: string | undefined, token: string) => {
-    if (token === T.name) return name === '' ? '' : `${space ?? ''}${name}`;
-    return `${space ?? ''}${token === T.orderNo ? v.orderNo : total}`;
+    const value = token === T.name ? name : token === T.orderNo ? orderNo : total;
+    return value === '' ? '' : `${space ?? ''}${value}`;
   });
+}
+
+/**
+ * True when the text holds an order number or total token that this target cannot fill (it has no order), so the
+ * dialog can say why the message reads shorter than the owner typed it. The name token never counts: a missing name
+ * is normal.
+ */
+export function hasUnfillableToken(text: string, v: Pick<WhatsappMessageValues, 'orderNo' | 'totalIqd'>): boolean {
+  const noOrderNo = (v.orderNo?.trim() ?? '') === '';
+  return (noOrderNo && text.includes(T.orderNo)) || (v.totalIqd === undefined && text.includes(T.total));
 }
